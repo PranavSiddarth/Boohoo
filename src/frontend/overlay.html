@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Boohoo Overlay</title>
+  <link rel="stylesheet" href="overlay.css" />
+</head>
+<body>
+  <aside class="pomo-overlay interactive" id="pomo-overlay">
+    <div class="pomo-ghost-stage"><img class="pomo-ghost-img" src="assets/ghost_reading.png" alt="Reading Ghost" /></div>
+    <div class="pomo-widget-body">
+      <div class="pomo-time-top" id="pomo-time">25:00</div>
+      <div class="pomo-phase-tag" id="pomo-phase">Focus</div>
+      <div class="pomo-meter-track"><div class="pomo-meter-fill" id="pomo-fill"></div></div>
+      <div class="pomo-mini-controls">
+        <button class="icon-btn" id="btn-play" title="Start / Pause">▶</button>
+        <button class="icon-btn" id="btn-collapse" title="Minimize">−</button>
+        <button class="icon-btn" id="btn-open-app" title="Open App Settings">⚙</button>
+      </div>
+    </div>
+    <button class="pomo-collapsed-pill" id="btn-expand">
+      <img src="assets/ghost_reading.png" alt="" /><span id="pomo-pill-time">25:00</span>
+    </button>
+  </aside>
+
+  <div class="hydration-dropdown interactive" id="hydration-dropdown">
+    <div><h3>💧 Hydration Reminder</h3><p>Time for a quick sip of water to stay sharp.</p></div>
+    <button class="btn" id="btn-hydra-ok">Got it</button>
+  </div>
+
+  <div class="drowsy-peek-wrap interactive" id="drowsy-peek-wrap">
+    <img class="drowsy-ghost-sprite" src="assets/ghost_alert.png" alt="Alert Ghost" />
+    <div class="drowsy-card">
+      <span>Are you with me? Stay alert!</span>
+      <button class="btn" id="btn-drowsy-ok">I'm awake</button>
+    </div>
+  </div>
+
+  <div class="jumpscare-overlay interactive" id="jumpscare-overlay">
+    <img class="jumpscare-sprite" src="assets/ghost_alert.png" alt="Wake Up Ghost" />
+    <div class="jumpscare-title">WAKE UP! WAKE UP!!</div>
+  </div>
+
+  <div class="roaming-ghost interactive" id="roaming-ghost">
+    <div class="roaming-rig">
+      <img class="roaming-sprite" src="assets/ghost_alert.png" alt="Roaming Ghost" />
+      <div class="hand-banner">WAKE UP! WAKE UP!!</div>
+    </div>
+  </div>
+
+  <script src="overlay.js"></script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boohoo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-titlebar">
+    <div class="app-brand">
+      <img src="assets/ghost_reading.png" alt="Study Ghost" />
+      <div>
+        <h1>Boohoo</h1>
+        <span>Mist &amp; Charcoal &bull; On-Device Background Guard</span>
+      </div>
+    </div>
+    <div class="titlebar-actions">
+      <button class="btn small" id="btn-recalibrate">Calibrate (10s)</button>
+      <button class="btn small" id="btn-mute">Sound: On</button>
+      <button class="btn primary small" id="btn-minimize-bg">Minimize to Overlay</button>
+    </div>
+  </header>
+
+  <main class="app-body">
+    <section class="panel" aria-label="Detection Monitor">
+      <div class="panel-head">
+        <span class="panel-title">Live Detection (App View Only)</span>
+        <span class="status-pill"><span class="dot" id="status-dot"></span><span id="status-text">Idle</span></span>
+      </div>
+
+      <div class="cam-box">
+        <video id="webcam-video" autoplay muted playsinline></video>
+        <canvas id="landmark-canvas"></canvas>
+        <div class="exception-chip" id="exception-chip"></div>
+        <div class="cam-placeholder" id="cam-placeholder">
+          <img src="assets/ghost_reading.png" alt="" style="width:64px; height:64px; object-fit:contain;" />
+          <p>100% local camera guard. Video never leaves your device and hides automatically when minimized.</p>
+          <button class="btn primary" id="btn-start-cam">Begin 10s Calibration</button>
+        </div>
+      </div>
+
+      <div class="metrics-row">
+        <div class="metric"><div class="metric-k">Eye Openness</div><div class="metric-v" id="m-ear">—</div></div>
+        <div class="metric"><div class="metric-k">Head Tilt</div><div class="metric-v" id="m-tilt">—</div></div>
+        <div class="metric"><div class="metric-k">Asleep Timer</div><div class="metric-v" id="m-asleep">0.0s</div></div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:0.74rem; color:var(--mist-400);" id="fps-label">FPS: 0</span>
+        <button class="btn small" id="btn-stop-cam">Stop Camera</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="App Settings">
+      <div class="panel-head"><span class="panel-title">Settings &amp; Overlay Controls</span></div>
+
+      <div class="setting-group">
+        <div class="slider-field">
+          <label><span>Overlay Transparency</span><span id="val-opacity">92%</span></label>
+          <input type="range" id="cfg-opacity" min="20" max="100" step="2" value="92" />
+        </div>
+        <div class="slider-field">
+          <label><span>Alert Volume</span><span id="val-vol">75%</span></label>
+          <input type="range" id="cfg-vol" min="0" max="100" step="5" value="75" />
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="field-row"><label for="pomo-focus-input">Pomodoro Focus (min)</label><input type="number" id="pomo-focus-input" value="25" min="1" max="120" /></div>
+        <div class="field-row"><label for="pomo-break-input">Pomodoro Break (min)</label><input type="number" id="pomo-break-input" value="5" min="1" max="60" /></div>
+        <button class="btn small" id="pomo-save">Apply Pomodoro Times</button>
+      </div>
+
+      <div class="setting-group">
+        <div class="field-row"><label for="hydration-interval">Hydration Reminder (min)</label><input type="number" id="hydration-interval" value="60" min="1" max="180" /></div>
+        <button class="btn small" id="hydration-save">Save Hydration Interval</button>
+      </div>
+
+      <div class="setting-group">
+        <div class="slider-field">
+          <label><span>Asleep Trigger Delay</span><span id="val-asleep-sec">9s</span></label>
+          <input type="range" id="cfg-asleep-sec" min="4" max="15" step="1" value="9" />
+        </div>
+        <div class="slider-field">
+          <label><span>Eye Closure Sensitivity</span><span id="val-eye-sens">Normal</span></label>
+          <input type="range" id="cfg-eye-sens" min="1" max="3" step="1" value="2" />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="cal-modal hidden" id="cal-modal">
+    <div class="cal-card">
+      <img src="assets/ghost_reading.png" alt="Calibrating Ghost" />
+      <h2 id="cal-title">10-Second Posture Calibration</h2>
+      <p id="cal-desc">Sit normally and look at your screen for 10 seconds so we can learn your personal eye openness and head tilt.</p>
+      <div class="cal-num" id="cal-num">10</div>
+      <div class="cal-bar-track" id="cal-bar-track"><div class="cal-bar-fill" id="cal-bar-fill"></div></div>
+      <div style="display:flex; gap:8px;" id="cal-btns">
+        <button class="btn primary" id="cal-go">Start Calibration</button>
+        <button class="btn" id="cal-close">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

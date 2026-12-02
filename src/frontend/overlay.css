@@ -1,0 +1,130 @@
+/* ══════════════════════════════════════════════════════════
+   src/frontend/overlay.css  (Owner: Anu — Frontend)
+   Transparent always-on-top desktop overlay styles.
+   ══════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --charcoal-950: #14151a;
+  --charcoal-800: #252730;
+  --charcoal-600: #434756;
+  --mist-100: #eef2f5;
+  --mist-300: #b8c4cc;
+  --warn-amber: #fcd34d;
+  --overlay-opacity: 0.92;
+}
+html, body {
+  width: 100vw; height: 100vh; background: transparent; overflow: hidden;
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; color: var(--mist-100); user-select: none;
+}
+.interactive { pointer-events: auto; }
+
+.pomo-overlay {
+  position: fixed; left: 16px; top: 50%; transform: translateY(-50%);
+  opacity: var(--overlay-opacity); transition: opacity 0.2s ease;
+  display: flex; flex-direction: column; align-items: center;
+}
+.pomo-ghost-stage { width: 82px; height: 88px; margin-bottom: -14px; z-index: 2; pointer-events: none; }
+.pomo-ghost-img {
+  width: 100%; height: 100%; object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
+  animation: reading-live 3.2s ease-in-out infinite;
+}
+@keyframes reading-live {
+  0%, 100% { transform: translateY(0px) rotate(-1.5deg) scale(1); }
+  50% { transform: translateY(-7px) rotate(1.8deg) scale(1.03); }
+}
+.pomo-widget-body {
+  width: 104px; background: linear-gradient(180deg, rgba(46,48,58,0.94), rgba(24,25,32,0.96));
+  border: 1px solid rgba(184,196,204,0.3); border-radius: 18px; padding: 18px 10px 10px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.5); display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.pomo-time-top { font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pomo-phase-tag { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--mist-300); }
+.pomo-phase-tag.break { color: var(--warn-amber); }
+.pomo-meter-track {
+  position: relative; width: 30px; height: 126px; border-radius: 999px;
+  background: var(--charcoal-950); border: 1px solid rgba(184,196,204,0.22); overflow: hidden;
+}
+.pomo-meter-fill {
+  position: absolute; bottom: 0; left: 0; right: 0; height: 100%; border-radius: 999px;
+  background: linear-gradient(180deg, #eef2f5 0%, #b8c4cc 28%, #6b7785 65%, #323542 100%);
+  transition: height 0.6s linear;
+}
+.pomo-mini-controls { display: flex; gap: 5px; }
+.icon-btn {
+  width: 26px; height: 26px; border-radius: 8px; background: var(--charcoal-800);
+  border: 1px solid rgba(184,196,204,0.24); color: var(--mist-100); font-size: 0.7rem; cursor: pointer;
+}
+.icon-btn:hover { background: var(--charcoal-600); }
+
+.pomo-overlay.collapsed .pomo-ghost-stage,
+.pomo-overlay.collapsed .pomo-widget-body { display: none; }
+.pomo-collapsed-pill {
+  display: none; align-items: center; gap: 6px; background: rgba(30,32,40,0.94);
+  border: 1px solid rgba(184,196,204,0.32); border-radius: 999px; padding: 6px 10px;
+  color: var(--mist-100); font-size: 0.76rem; font-weight: 700; cursor: pointer;
+}
+.pomo-collapsed-pill img { width: 22px; height: 22px; object-fit: contain; }
+.pomo-overlay.collapsed .pomo-collapsed-pill { display: inline-flex; }
+
+.hydration-dropdown {
+  position: fixed; top: -160px; left: 50%; transform: translateX(-50%);
+  opacity: var(--overlay-opacity); width: 380px;
+  background: linear-gradient(145deg, rgba(42,45,56,0.96), rgba(24,25,32,0.98));
+  border: 1px solid rgba(184,196,204,0.38); border-radius: 16px; padding: 14px 18px;
+  box-shadow: 0 18px 44px rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  transition: top 0.42s cubic-bezier(0.34,1.35,0.64,1);
+}
+.hydration-dropdown.visible { top: 16px; }
+.hydration-dropdown h3 { font-size: 0.9rem; margin-bottom: 3px; }
+.hydration-dropdown p { font-size: 0.75rem; color: var(--mist-300); }
+
+.btn {
+  background: linear-gradient(135deg, #4b5563, #333845); border: 1px solid rgba(212,221,227,0.45);
+  color: #fff; border-radius: 9px; padding: 6px 12px; font-size: 0.75rem; font-weight: 600; cursor: pointer;
+}
+
+.drowsy-peek-wrap {
+  position: fixed; right: -280px; top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+  transition: right 0.7s cubic-bezier(0.34,1.15,0.64,1);
+}
+.drowsy-peek-wrap.peek { right: 14px; }
+.drowsy-ghost-sprite {
+  width: 126px; height: 126px; object-fit: contain;
+  filter: drop-shadow(0 10px 22px rgba(0,0,0,0.55));
+  animation: ghost-peek-live 2.2s ease-in-out infinite;
+}
+@keyframes ghost-peek-live { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-10px) rotate(4deg); } }
+.drowsy-card {
+  background: linear-gradient(145deg, rgba(44,46,56,0.96), rgba(24,25,32,0.98));
+  border: 1px solid rgba(184,196,204,0.36); border-radius: 14px; padding: 10px 14px;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+}
+.drowsy-card span { font-size: 0.82rem; font-weight: 600; }
+
+.jumpscare-overlay {
+  position: fixed; inset: 0;
+  background: radial-gradient(circle at center, rgba(46,49,60,0.92), rgba(14,15,20,0.96));
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  opacity: 0; pointer-events: none; transition: opacity 0.14s ease;
+}
+.jumpscare-overlay.active { opacity: 1; pointer-events: all; }
+.jumpscare-sprite { width: 280px; filter: drop-shadow(0 0 36px rgba(212,221,227,0.65)); }
+.jumpscare-title { font-size: 3rem; font-weight: 900; letter-spacing: 0.1em; color: var(--mist-100); }
+
+.roaming-ghost { position: fixed; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+.roaming-ghost.visible { opacity: 1; pointer-events: all; }
+.roaming-rig { display: flex; align-items: center; animation: roam-bob 1.5s ease-in-out infinite; }
+@keyframes roam-bob { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-9px) rotate(3deg); } }
+.roaming-sprite { width: 82px; height: 82px; object-fit: contain; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.55)); }
+.hand-banner {
+  position: relative; margin-left: -12px; margin-top: -28px;
+  background: linear-gradient(135deg, #eef2f5, #cbd5e1); color: #181920;
+  font-size: 0.76rem; font-weight: 900; padding: 6px 12px; border-radius: 8px;
+  border: 2px solid #313440; box-shadow: 0 8px 20px rgba(0,0,0,0.5); white-space: nowrap; transform: rotate(-4deg);
+}
+.hand-banner::before {
+  content: ''; position: absolute; left: -6px; bottom: -14px; width: 4px; height: 24px;
+  background: #475569; border-radius: 2px; transform: rotate(12deg);
+}
