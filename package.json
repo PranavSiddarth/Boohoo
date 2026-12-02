@@ -1,0 +1,49 @@
+{
+  "name": "boohoo",
+  "productName": "Boohoo",
+  "version": "1.0.0",
+  "description": "Boohoo \u2014 Mist & Charcoal background desktop study guard with transparent always-on-top overlays and on-device webcam drowsiness detection.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win",
+    "build": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^32.3.3",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.boohoo.studyguard",
+    "productName": "Boohoo",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "src/**/*",
+      "build/icon.png"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "extendInfo": {
+        "NSCameraUsageDescription": "Boohoo uses your webcam locally on-device to detect drowsiness while you study."
+      },
+      "icon": "build/icon.png"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    }
+  }
+}

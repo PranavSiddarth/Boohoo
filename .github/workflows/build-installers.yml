@@ -1,0 +1,35 @@
+name: Build & Publish Boohoo Installers (Mac & Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build
+      - name: Upload installer files to GitHub Release v1.0.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          if ! gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release create v1.0.0 --title "Boohoo v1.0.0 (Mac & Windows)" --notes "Download Boohoo for macOS (.dmg) or Windows (.exe) below — double-click to install and run, no terminal required."
+          fi
+          for f in dist/*.dmg dist/*.exe; do
+            [ -e "$f" ] && gh release upload v1.0.0 "$f" --clobber
+          done

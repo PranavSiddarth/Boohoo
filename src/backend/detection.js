@@ -1,0 +1,387 @@
+// ══════════════════════════════════════════════════════════
+//  src/backend/detection.js  (Owner: Sid — Backend)
+//  Calibrated dual-signal EAR + MediaPipe Blendshape engine
+//  with Web Worker background loop and smart exceptions.
+// ══════════════════════════════════════════════════════════
+
+'use strict';
+
+const MP_VERSION = '0.10.14';
+const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
+const MODEL_BASE = 'https://storage.googleapis.com/mediapipe-models';
+const LEFT_EYE  = [33, 160, 158, 133, 153, 144];
+const RIGHT_EYE = [362, 385, 387, 263, 373, 380];
+
+export const CONFIG = {
+  fps: 12,
+  calibrationSeconds: 10,
+  drowsyWindowSec: 60,
+  drowsyWarmupSec: 8,
+  drowsyPerclosThreshold: 0.25,
+  slowBlinkMinSec: 0.45,
+  slowBlinkMaxSec: 2.2,
+  slowBlinkCount30s: 3,
+  nodDipDeg: 12,
+  nodCount60s: 3,
+  drowsyRearmSec: 45,
+  asleepEyesClosedSec: 9,
+  asleepSlumpDeg: 32,
+  asleepSlumpSec: 10,
+  asleepNoFaceBodyStillSec: 20,
+  awayIgnoreSec: 8,
+  awaySettleSec: 5,
+  awakeConfirmSec: 3,
+  eyeSensMultiplier: 0.72,
+};
+
+function dist2D(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function computeEAR(lms, idx) {
+  const [p1, p2, p3, p4, p5, p6] = idx.map(i => lms[i]);
+  const h = dist2D(p1, p4);
+  return h < 1e-5 ? 0.3 : (dist2D(p2, p6) + dist2D(p3, p5)) / (2 * h);
+}
+
+function computeAngles(lms, mat) {
+  const le = lms[33], re = lms[263];
+  const roll = Math.atan2(re.y - le.y, re.x - le.x) * (180 / Math.PI);
+  let pitch = 0;
+  if (mat && mat.data) {
+    pitch = Math.atan2(-mat.data[6], mat.data[10]) * (180 / Math.PI);
+  } else {
+    const span = Math.max(0.01, lms[152].y - (le.y + re.y) / 2);
+    pitch = ((lms[1].y - (le.y + re.y) / 2) / span - 0.45) * 90;
+  }
+  return { pitch, roll };
+}
+
+function withTimeout(p, ms, label) {
+  return Promise.race([
+    p,
+    new Promise((_, rej) => setTimeout(() => rej(new Error(`${label} timed out`)), ms)),
+  ]);
+}
+
+export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onStateChange }) {
+  let _mpMod = null, _mpVis = null, _faceLM = null, _handLM = null, _poseLM = null;
+  let _stream = null, _worker = null, _running = false, _calibrating = false;
+  let _frameCount = 0, _lastTs = 0, _fpsCount = 0, _fpsCheck = performance.now(), _fps = 0;
+
+  let _base = null, _emaEar = null, _emaBlink = null, _emaPitch = null, _emaRoll = null;
+  let _prevFace = null, _prevHand = null, _prevPose = null;
+  let _frames = [], _blinkStart = null, _slowBlinks = [], _nodDipped = false, _nodTimes = [];
+  let _drowsyArmed = true, _drowsyNormalSince = null;
+  let _eyesClosedSince = null, _slumpSince = null, _noFaceStillSince = null;
+  let _asleepLocked = false, _awakeSince = null;
+  let _awayStart = null, _isAway = false, _returnedAt = null;
+  let _lastHandActiveAt = 0, _lastBodyMoveAt = 0;
+
+  function nextTs() {
+    const n = Math.round(performance.now());
+    _lastTs = n > _lastTs ? n : _lastTs + 1;
+    return _lastTs;
+  }
+
+  async function loadFaceModel(onStep) {
+    if (_faceLM) return;
+    if (!_mpMod) {
+      onStep && onStep('Step 1/2: Loading MediaPipe runtime…');
+      _mpMod = await withTimeout(import(`${MP_BASE}/vision_bundle.mjs`), 15000, 'Runtime CDN');
+    }
+    if (!_mpVis) {
+      _mpVis = await withTimeout(_mpMod.FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`), 15000, 'WASM');
+    }
+    onStep && onStep('Step 2/2: Loading Face Landmarker…');
+    _faceLM = await withTimeout(_mpMod.FaceLandmarker.createFromOptions(_mpVis, {
+      baseOptions: {
+        modelAssetPath: `${MODEL_BASE}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`,
+        delegate: 'CPU',
+      },
+      outputFaceBlendshapes: true,
+      outputFacialTransformationMatrixes: true,
+      runningMode: 'VIDEO',
+      numFaces: 1,
+    }), 20000, 'Face model');
+
+    // Load hand & pose helpers quietly in background
+    (async () => {
+      try {
+        _handLM = await _mpMod.HandLandmarker.createFromOptions(_mpVis, {
+          baseOptions: { modelAssetPath: `${MODEL_BASE}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`, delegate: 'CPU' },
+          runningMode: 'VIDEO', numHands: 2,
+        });
+        _poseLM = await _mpMod.PoseLandmarker.createFromOptions(_mpVis, {
+          baseOptions: { modelAssetPath: `${MODEL_BASE}/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task`, delegate: 'CPU' },
+          runningMode: 'VIDEO', numPoses: 1,
+        });
+        console.log('[Backend/Detection] Hand & pose helpers ready');
+      } catch (_) {}
+    })();
+  }
+
+  function startWorker() {
+    stopWorker();
+    const blob = new Blob([`
+      let t = null;
+      onmessage = e => {
+        if (e.data.c === 's') { clearInterval(t); t = setInterval(() => postMessage(1), e.data.ms); }
+        else clearInterval(t);
+      };
+    `], { type: 'application/javascript' });
+    _worker = new Worker(URL.createObjectURL(blob));
+    _worker.onmessage = () => processFrame();
+    _worker.postMessage({ c: 's', ms: Math.round(1000 / CONFIG.fps) });
+  }
+
+  function stopWorker() {
+    if (_worker) { _worker.postMessage({ c: 'x' }); _worker.terminate(); _worker = null; }
+  }
+
+  async function calibrate({ onStep, onProgress }) {
+    if (!_stream) {
+      onStep && onStep('Requesting webcam permission…');
+      _stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+        audio: false,
+      });
+      videoEl.srcObject = _stream;
+      await videoEl.play();
+    }
+
+    await loadFaceModel(onStep);
+    stopWorker();
+    _calibrating = true;
+    _running = false;
+
+    const samples = { ear: [], blink: [], pitch: [], roll: [] };
+    const start = Date.now();
+    const totalMs = CONFIG.calibrationSeconds * 1000;
+
+    while (Date.now() - start < totalMs) {
+      const elapsed = Date.now() - start;
+      onProgress && onProgress(Math.min(1, elapsed / totalMs), Math.max(0, Math.ceil((totalMs - elapsed) / 1000)));
+      if (videoEl.readyState >= 2) {
+        const r = _faceLM.detectForVideo(videoEl, nextTs());
+        if (r.faceLandmarks?.[0]) {
+          const lms = r.faceLandmarks[0];
+          samples.ear.push((computeEAR(lms, LEFT_EYE) + computeEAR(lms, RIGHT_EYE)) / 2);
+          const bs = r.faceBlendshapes?.[0]?.categories || [];
+          const bL = bs.find(c => c.categoryName === 'eyeBlinkLeft')?.score ?? 0;
+          const bR = bs.find(c => c.categoryName === 'eyeBlinkRight')?.score ?? 0;
+          samples.blink.push((bL + bR) / 2);
+          const a = computeAngles(lms, r.facialTransformationMatrixes?.[0]);
+          samples.pitch.push(a.pitch);
+          samples.roll.push(a.roll);
+        }
+      }
+      await new Promise(r => setTimeout(r, 90));
+    }
+
+    const med = arr => {
+      if (!arr.length) return 0;
+      const s = [...arr].sort((a, b) => a - b);
+      return s[Math.floor(s.length / 2)];
+    };
+
+    _base = {
+      ear: Math.max(0.16, samples.ear.length ? med(samples.ear) : 0.27),
+      blink: Math.min(0.35, samples.blink.length ? med(samples.blink) : 0.1),
+      pitch: med(samples.pitch),
+      roll: med(samples.roll),
+    };
+    _emaEar = _base.ear; _emaBlink = _base.blink; _emaPitch = _base.pitch; _emaRoll = _base.roll;
+    _frames = []; _slowBlinks = []; _nodTimes = []; _drowsyArmed = true; _asleepLocked = false;
+    _calibrating = false;
+    _running = true;
+    console.log('[Backend/Detection] Calibrated:', _base);
+    startWorker();
+  }
+
+  function stop() {
+    stopWorker();
+    _running = false;
+    _calibrating = false;
+    if (_stream) { _stream.getTracks().forEach(t => t.stop()); _stream = null; }
+    videoEl.pause();
+    videoEl.srcObject = null;
+  }
+
+  function triggerAsleep() {
+    _asleepLocked = true;
+    _eyesClosedSince = null; _slumpSince = null; _noFaceStillSince = null;
+    console.log('[Backend/Detection] State -> ASLEEP');
+    onStateChange && onStateChange('ASLEEP');
+  }
+
+  function processFrame() {
+    if (!_running || _calibrating || !_faceLM || videoEl.readyState < 2) return;
+
+    _frameCount++; _fpsCount++;
+    const pNow = performance.now();
+    if (pNow - _fpsCheck >= 1000) { _fps = _fpsCount; _fpsCount = 0; _fpsCheck = pNow; }
+
+    const ts = nextTs(), now = Date.now();
+    let fRes = null, hRes = null, pRes = null;
+    try {
+      fRes = _faceLM.detectForVideo(videoEl, ts);
+      if (_frameCount % 3 === 0) {
+        if (_handLM) hRes = _handLM.detectForVideo(videoEl, ts);
+        if (_poseLM) pRes = _poseLM.detectForVideo(videoEl, ts);
+      }
+    } catch (_) { return; }
+
+    const lms = fRes?.faceLandmarks?.[0] || null;
+    const hasFace = !!lms;
+    let hasBody = false;
+
+    if (hRes) {
+      const cur = hRes.landmarks?.[0];
+      if (cur && _prevHand && cur.length === _prevHand.length) {
+        let m = 0; for (let i = 0; i < cur.length; i++) m += dist2D(cur[i], _prevHand[i]);
+        if (m / cur.length > 0.012) _lastHandActiveAt = now;
+      }
+      _prevHand = cur || null;
+    }
+    if (pRes) {
+      hasBody = (pRes.landmarks?.length || 0) > 0;
+      const sh = pRes.landmarks?.[0]?.[11];
+      if (sh && _prevPose && dist2D(sh, _prevPose) > 0.01) _lastBodyMoveAt = now;
+      _prevPose = sh || null;
+    }
+
+    const handsMoving = (now - _lastHandActiveAt) < 2500;
+    const bodyMoving = (now - _lastBodyMoveAt) < 3000;
+
+    let eyesClosed = false, faceMotion = 0;
+    if (hasFace) {
+      const ear = (computeEAR(lms, LEFT_EYE) + computeEAR(lms, RIGHT_EYE)) / 2;
+      const bs = fRes.faceBlendshapes?.[0]?.categories || [];
+      const b = ((bs.find(c => c.categoryName === 'eyeBlinkLeft')?.score ?? 0) + (bs.find(c => c.categoryName === 'eyeBlinkRight')?.score ?? 0)) / 2;
+      const ang = computeAngles(lms, fRes.facialTransformationMatrixes?.[0]);
+
+      _emaEar = 0.45 * ear + 0.55 * _emaEar;
+      _emaBlink = 0.45 * b + 0.55 * _emaBlink;
+      _emaPitch = 0.35 * ang.pitch + 0.65 * _emaPitch;
+      _emaRoll = 0.35 * ang.roll + 0.65 * _emaRoll;
+
+      const earLow = _emaEar < (_base.ear * CONFIG.eyeSensMultiplier);
+      const blinkHigh = _emaBlink > Math.max(0.42, _base.blink + 0.28);
+      eyesClosed = (blinkHigh && _emaEar < _base.ear * 0.88) || (earLow && _emaBlink > _base.blink + 0.14) || (_emaBlink > 0.62);
+
+      const nose = lms[1], iod = Math.max(0.02, dist2D(lms[33], lms[263]));
+      if (_prevFace) faceMotion = dist2D(nose, _prevFace) / iod;
+      _prevFace = { x: nose.x, y: nose.y };
+    } else { _prevFace = null; }
+
+    let exception = '';
+    let status = 'Monitoring';
+    let asleepSec = 0;
+
+    if (isBreakActive && isBreakActive()) {
+      status = 'On Break';
+      exception = 'Break active — guard paused';
+      _eyesClosedSince = null;
+    } else {
+      const absent = _poseLM ? (!hasFace && !hasBody) : !hasFace;
+      if (absent) {
+        if (!_awayStart) _awayStart = now;
+        if ((now - _awayStart) / 1000 >= CONFIG.awayIgnoreSec) {
+          _isAway = true; status = 'User Away'; exception = 'User away — paused';
+        }
+        _eyesClosedSince = null;
+      } else if (_isAway) {
+        _awayStart = null;
+        if (!_returnedAt) _returnedAt = now;
+        if ((now - _returnedAt) / 1000 < CONFIG.awaySettleSec) {
+          status = 'Settling'; exception = 'Settling after return…';
+        } else {
+          _isAway = false; _returnedAt = null;
+        }
+      } else {
+        _awayStart = null;
+        const pitchDelta = Math.abs(_emaPitch - _base.pitch);
+
+        if (hasFace && pitchDelta > 10 && handsMoving) {
+          status = 'Writing'; exception = 'Writing / hands active — suppressed'; _eyesClosedSince = null;
+        } else if (_asleepLocked) {
+          status = 'ASLEEP';
+          const upright = hasFace && Math.abs(_emaPitch - _base.pitch) < 16 && Math.abs(_emaRoll - _base.roll) < 16;
+          if (hasFace && !eyesClosed && upright && (faceMotion > 0.012 || handsMoving || bodyMoving)) {
+            if (!_awakeSince) _awakeSince = now;
+            if ((now - _awakeSince) / 1000 >= CONFIG.awakeConfirmSec) {
+              _asleepLocked = false; _drowsyArmed = true; _awakeSince = null;
+              _frames = []; _slowBlinks = []; _nodTimes = [];
+              status = 'Monitoring';
+              console.log('[Backend/Detection] User awake confirmed — re-armed');
+            }
+          } else { _awakeSince = null; }
+        } else {
+          _frames.push({ ts: now, eyesClosed });
+          const cutoff = now - CONFIG.drowsyWindowSec * 1000;
+          while (_frames.length && _frames[0].ts < cutoff) _frames.shift();
+
+          if (hasFace) {
+            if (eyesClosed) { if (!_blinkStart) _blinkStart = now; }
+            else if (_blinkStart) {
+              const d = (now - _blinkStart) / 1000;
+              if (d >= CONFIG.slowBlinkMinSec && d <= CONFIG.slowBlinkMaxSec) _slowBlinks.push(now);
+              _blinkStart = null;
+            }
+            _slowBlinks = _slowBlinks.filter(t => now - t < 30000);
+            if (!_nodDipped && pitchDelta > CONFIG.nodDipDeg) _nodDipped = true;
+            else if (_nodDipped && pitchDelta < CONFIG.nodDipDeg * 0.5) { _nodDipped = false; _nodTimes.push(now); }
+            _nodTimes = _nodTimes.filter(t => now - t < CONFIG.drowsyWindowSec * 1000);
+          }
+
+          const span = _frames.length > 1 ? (_frames[_frames.length - 1].ts - _frames[0].ts) / 1000 : 0;
+          const perclos = _frames.length ? _frames.filter(f => f.eyesClosed).length / _frames.length : 0;
+
+          if (_drowsyArmed && span >= CONFIG.drowsyWarmupSec) {
+            if (perclos >= CONFIG.drowsyPerclosThreshold || _slowBlinks.length >= CONFIG.slowBlinkCount30s || _nodTimes.length >= CONFIG.nodCount60s) {
+              _drowsyArmed = false; _drowsyNormalSince = null; status = 'DROWSY';
+              console.log('[Backend/Detection] State -> DROWSY');
+              onStateChange && onStateChange('DROWSY');
+            }
+          } else if (!_drowsyArmed) {
+            if (!eyesClosed && hasFace) {
+              if (!_drowsyNormalSince) _drowsyNormalSince = now;
+              if ((now - _drowsyNormalSince) / 1000 >= CONFIG.drowsyRearmSec) { _drowsyArmed = true; _drowsyNormalSince = null; }
+            } else { _drowsyNormalSince = null; }
+          }
+
+          if (hasFace && eyesClosed) {
+            if (!_eyesClosedSince) _eyesClosedSince = now;
+            asleepSec = (now - _eyesClosedSince) / 1000;
+            if (asleepSec >= CONFIG.asleepEyesClosedSec) triggerAsleep();
+          } else { _eyesClosedSince = null; }
+
+          const slumped = hasFace && (Math.abs(_emaPitch - _base.pitch) > CONFIG.asleepSlumpDeg || Math.abs(_emaRoll - _base.roll) > CONFIG.asleepSlumpDeg);
+          if (slumped && faceMotion < 0.008 && !handsMoving) {
+            if (!_slumpSince) _slumpSince = now;
+            if ((now - _slumpSince) / 1000 >= CONFIG.asleepSlumpSec) triggerAsleep();
+          } else { _slumpSince = null; }
+
+          if (!hasFace && hasBody && !handsMoving && !bodyMoving) {
+            if (!_noFaceStillSince) _noFaceStillSince = now;
+            if ((now - _noFaceStillSince) / 1000 >= CONFIG.asleepNoFaceBodyStillSec) triggerAsleep();
+          } else { _noFaceStillSince = null; }
+        }
+      }
+    }
+
+    onTelemetry && onTelemetry({
+      fps: _fps,
+      hasFace,
+      lms,
+      eyesClosed,
+      ear: _emaEar,
+      tiltDeg: _base ? (_emaPitch - _base.pitch) : 0,
+      asleepSec,
+      asleepTarget: CONFIG.asleepEyesClosedSec,
+      status,
+      exception,
+    });
+  }
+
+  return { calibrate, stop, config: CONFIG };
+}
