@@ -30,6 +30,7 @@ export function initStudyBackend({ videoEl, onTelemetry, onPomodoroTick, onPhase
       return detection.calibrate(cbs).finally(() => timers.setCalibrating(false));
     },
     stop: () => detection.stop(),
+    rearm: () => detection.rearm(),
     togglePomodoro: () => timers.togglePomodoro(),
     resetPomodoro: () => timers.resetPomodoro(),
     setPomodoroTime: (f, b) => timers.setPomodoroTime(f, b),

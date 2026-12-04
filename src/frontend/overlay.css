@@ -109,9 +109,44 @@ html, body {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
   opacity: 0; pointer-events: none; transition: opacity 0.14s ease;
 }
-.jumpscare-overlay.active { opacity: 1; pointer-events: all; }
-.jumpscare-sprite { width: 280px; filter: drop-shadow(0 0 36px rgba(212,221,227,0.65)); }
-.jumpscare-title { font-size: 3rem; font-weight: 900; letter-spacing: 0.1em; color: var(--mist-100); }
+.jumpscare-overlay.active {
+  opacity: 1; pointer-events: all;
+  animation: scare-bg-flash 0.75s ease;
+}
+@keyframes scare-bg-flash {
+  0%   { background: radial-gradient(circle at center, rgba(238,242,245,0.95), rgba(46,49,60,0.98)); }
+  22%  { background: radial-gradient(circle at center, rgba(20,21,28,0.98), rgba(8,9,14,0.99)); }
+  42%  { background: radial-gradient(circle at center, rgba(212,221,227,0.72), rgba(24,25,32,0.97)); }
+  100% { background: radial-gradient(circle at center, rgba(46,49,60,0.94), rgba(12,13,18,0.97)); }
+}
+.jumpscare-sprite {
+  width: 310px;
+  filter: drop-shadow(0 0 42px rgba(226,232,240,0.75));
+  transform: scale(0.15);
+}
+.jumpscare-overlay.active .jumpscare-sprite {
+  animation: scare-pop 0.35s cubic-bezier(0.2, -0.1, 0.35, 1.45) forwards,
+             scare-jolt 0.32s ease-in-out 0.35s infinite alternate;
+}
+@keyframes scare-pop {
+  0%   { transform: scale(0.15) rotate(-10deg); }
+  100% { transform: scale(1.12) rotate(0deg); }
+}
+@keyframes scare-jolt {
+  0%   { transform: scale(1.08) translate(-5px, -4px) rotate(-3deg); }
+  100% { transform: scale(1.16) translate(5px, 4px) rotate(3deg); }
+}
+.jumpscare-title {
+  font-size: 3.2rem; font-weight: 900; letter-spacing: 0.12em; color: var(--mist-100);
+  text-shadow: 0 0 32px rgba(238,242,245,0.75);
+}
+.jumpscare-overlay.active .jumpscare-title {
+  animation: title-pulse 0.45s ease-in-out infinite alternate;
+}
+@keyframes title-pulse {
+  from { transform: scale(1); }
+  to   { transform: scale(1.07); }
+}
 
 .roaming-ghost { position: fixed; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
 .roaming-ghost.visible { opacity: 1; pointer-events: all; }

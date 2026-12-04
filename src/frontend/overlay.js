@@ -23,17 +23,66 @@ $('btn-drowsy-ok').addEventListener('click', () => {
   window.desktopBridge?.sendToMain({ type: 'drowsy-dismissed' });
 });
 
-let roamTicker = null, rx = 200, ry = 200, rdx = 2.4, rdy = 1.7;
+let roamTicker = null;
+let rx = 200, ry = 200, rvx = 0, rvy = 0;
+let targetX = 400, targetY = 300, nextRetargetAt = 0;
+
+function pickRandomTarget() {
+  const padX = 220, padY = 130;
+  const maxX = Math.max(80, window.innerWidth - padX);
+  const maxY = Math.max(80, window.innerHeight - padY);
+  targetX = 30 + Math.random() * maxX;
+  targetY = 30 + Math.random() * maxY;
+  nextRetargetAt = Date.now() + 900 + Math.random() * 1600;
+}
+
 function startRoam() {
   const el = $('roaming-ghost');
-  rx = window.innerWidth / 2 - 80; ry = window.innerHeight / 2 - 60;
-  el.style.left = rx + 'px'; el.style.top = ry + 'px'; el.classList.add('visible');
+  rx = window.innerWidth / 2 - 80;
+  ry = window.innerHeight / 2 - 60;
+  rvx = (Math.random() - 0.5) * 6;
+  rvy = (Math.random() - 0.5) * 6;
+  pickRandomTarget();
+  el.style.left = rx + 'px';
+  el.style.top = ry + 'px';
+  el.classList.add('visible');
+
   clearInterval(roamTicker);
   roamTicker = setInterval(() => {
-    rx += rdx; ry += rdy;
-    if (rx < 10 || rx > window.innerWidth - 210) rdx *= -1;
-    if (ry < 10 || ry > window.innerHeight - 110) rdy *= -1;
-    el.style.left = rx + 'px'; el.style.top = ry + 'px';
+    const now = Date.now();
+    const dx = targetX - rx;
+    const dy = targetY - ry;
+    const dist = Math.hypot(dx, dy);
+
+    // Pick a fresh random waypoint if close or timer elapsed
+    if (dist < 45 || now >= nextRetargetAt) {
+      pickRandomTarget();
+    }
+
+    // Smooth steering toward random waypoint + gentle playful wobble
+    const speed = 3.2;
+    const desiredVx = (dx / Math.max(1, dist)) * speed;
+    const desiredVy = (dy / Math.max(1, dist)) * speed;
+    rvx += (desiredVx - rvx) * 0.055 + (Math.random() - 0.5) * 0.25;
+    rvy += (desiredVy - rvy) * 0.055 + (Math.random() - 0.5) * 0.25;
+
+    // Clamp max speed
+    const curSpd = Math.hypot(rvx, rvy);
+    if (curSpd > 4.4) { rvx = (rvx / curSpd) * 4.4; rvy = (rvy / curSpd) * 4.4; }
+
+    rx += rvx;
+    ry += rvy;
+
+    // Softly keep inside viewport
+    const maxX = Math.max(20, window.innerWidth - 210);
+    const maxY = Math.max(20, window.innerHeight - 115);
+    if (rx < 10) { rx = 10; rvx = Math.abs(rvx); pickRandomTarget(); }
+    if (rx > maxX) { rx = maxX; rvx = -Math.abs(rvx); pickRandomTarget(); }
+    if (ry < 10) { ry = 10; rvy = Math.abs(rvy); pickRandomTarget(); }
+    if (ry > maxY) { ry = maxY; rvy = -Math.abs(rvy); pickRandomTarget(); }
+
+    el.style.left = rx + 'px';
+    el.style.top = ry + 'px';
   }, 16);
 }
 
@@ -63,6 +112,6 @@ window.desktopBridge?.onFromMain((msg) => {
     $('drowsy-peek-wrap').classList.remove('peek');
     const ov = $('jumpscare-overlay');
     ov.classList.add('active');
-    setTimeout(() => { ov.classList.remove('active'); startRoam(); }, 2400);
+    setTimeout(() => { ov.classList.remove('active'); startRoam(); }, 4500);
   }
 });
