@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Backend Privacy & Security Audit",
+      "trigger": "PostFileSave",
+      "action": {
+        "type": "agent",
+        "prompt": "Audit the saved file to confirm it contains no eval(), innerHTML, localStorage, or external video upload URLs outside MediaPipe's CDN."
+      },
+      "description": "Checks saved backend files to ensure webcam frames stay on-device and no unsafe code is added.",
+      "matcher": "src/backend/.*\\.js$",
+      "enabled": true
+    }
+  ]
+}

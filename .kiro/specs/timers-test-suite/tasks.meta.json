@@ -1,0 +1,683 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Set up test file structure and fake timer infrastructure": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906743
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370927620
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370963535
+      }
+    ],
+    "2. Implement fake timer replacement functions": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906768
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370974600
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371071199
+      }
+    ],
+    "3. Implement test lifecycle hooks": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906788
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371076905
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371186995
+      }
+    ],
+    "4. Implement spy function factory": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906815
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371192500
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371265636
+      }
+    ],
+    "5.1 Write test case in `describe(\"createTimers construction\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906833
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371304153
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371380741
+      }
+    ],
+    "6.1 Write test case in `describe(\"togglePomodoro\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906856
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371393121
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371520198
+      }
+    ],
+    "7.1 Write test case in `describe(\"togglePomodoro\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906875
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371532028
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371639154
+      }
+    ],
+    "8.1 Write test case in `describe(\"Pomodoro countdown\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906890
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371655579
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371736174
+      }
+    ],
+    "9.1 Write test case in `describe(\"Pomodoro countdown\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906906
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371742555
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371898268
+      }
+    ],
+    "10.1 Write test case in `describe(\"switchPhase\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906922
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371902983
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372112738
+      }
+    ],
+    "10.2 Write test case for Break→Focus transition": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906939
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371908220
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372116617
+      }
+    ],
+    "11.1 Write test case in `describe(\"resetPomodoro\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906957
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372123098
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372290970
+      }
+    ],
+    "11.2 Write test case verifying reset returns to Focus phase": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906979
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372129330
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372296634
+      }
+    ],
+    "11.3 Write test case verifying reset restores focus duration": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370906994
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372135224
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372302978
+      }
+    ],
+    "12.1 Write test case in `describe(\"setPomodoroTime — valid inputs\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907008
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372315650
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372352984
+      }
+    ],
+    "13.1 Write test case in `describe(\"setPomodoroTime — invalid inputs\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907025
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372359617
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372515975
+      }
+    ],
+    "13.2 Write test case for negative focus value": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907041
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372366349
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372520436
+      }
+    ],
+    "13.3 Write test case for NaN focus value": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907058
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372372882
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372529183
+      }
+    ],
+    "13.4 Write test case for zero break value": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907073
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372381733
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372536514
+      }
+    ],
+    "13.5 Write test case for negative break value": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907089
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372387106
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372556495
+      }
+    ],
+    "13.6 Write test case for NaN break value": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907105
+      },
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372569397
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373476733
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373503141
+      }
+    ],
+    "14.1 Write test case in `describe(\"hydration timer — basic\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907121
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373510005
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373584489
+      }
+    ],
+    "15.1 Write test case in `describe(\"setHydrationInterval — valid inputs\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907137
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373591908
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373668597
+      }
+    ],
+    "16.1 Write test case in `describe(\"setHydrationInterval — invalid inputs\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907161
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373672002
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373744441
+      }
+    ],
+    "16.2 Write test case for negative value": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907175
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373676740
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373747882
+      }
+    ],
+    "16.3 Write test case for non-numeric value": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907190
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373679760
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373751335
+      }
+    ],
+    "17.1 Write test case in `describe(\"calibration suppression\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907206
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373755120
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374145835
+      }
+    ],
+    "17.2 Write test case for resumption after calibration ends": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907221
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373759660
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374149363
+      }
+    ],
+    "18.1 Write test case in `describe(\"manual hydration trigger\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907237
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374153897
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374196924
+      }
+    ],
+    "19.1 Write test case in `describe(\"isBreakActive\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907253
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374201417
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374240997
+      }
+    ],
+    "19.2 Write test case for Break phase": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907269
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374205751
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374245828
+      }
+    ],
+    "20.1 Write test case in `describe(\"multiple timer coordination\")`": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907285
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374250964
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374614883
+      }
+    ],
+    "22. Checkpoint - Verify all tests pass": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796370907303
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374618514
+      },
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374641776
+      }
+    ],
+    "5. Test construction-time hydration timer capture": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371380763
+      }
+    ],
+    "6. Test togglePomodoro start behavior": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371520222
+      }
+    ],
+    "7. Test togglePomodoro stop behavior": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371639185
+      }
+    ],
+    "8. Test Pomodoro countdown progression": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371736199
+      }
+    ],
+    "9. Test automatic phase switching on timer expiry": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796371898295
+      }
+    ],
+    "10. Test manual phase switching": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372116649
+      }
+    ],
+    "11. Test resetPomodoro behavior": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372303009
+      }
+    ],
+    "12. Test setPomodoroTime with valid inputs": [
+      {
+        "executionId": "aa13fc71-3d16-47cb-baa4-26223866d2f9",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796372353015
+      }
+    ],
+    "13. Test setPomodoroTime with invalid inputs": [
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373503180
+      }
+    ],
+    "14. Test hydration timer basic behavior": [
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373584517
+      }
+    ],
+    "15. Test setHydrationInterval with valid inputs": [
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373668625
+      }
+    ],
+    "16. Test setHydrationInterval with invalid inputs": [
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796373751357
+      }
+    ],
+    "17. Test calibration suppression": [
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374149411
+      }
+    ],
+    "18. Test manual hydration trigger": [
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374196951
+      }
+    ],
+    "19. Test isBreakActive": [
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374245853
+      }
+    ],
+    "20. Test multiple timer coordination": [
+      {
+        "executionId": "a09887ab-2411-4cc3-b5f4-74449e429d99",
+        "chatSessionId": "sess_6214698c-222f-4a66-b1f9-999885ef9fde",
+        "timestamp": 1796374614919
+      }
+    ]
+  }
+}
