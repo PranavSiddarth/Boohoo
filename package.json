@@ -2,7 +2,7 @@
   "name": "boohoo",
   "productName": "Boohoo",
   "version": "1.0.0",
-  "description": "Boohoo \u2014 Mist & Charcoal background desktop study guard with transparent always-on-top overlays and on-device webcam drowsiness detection.",
+  "description": "Boohoo — Mist & Charcoal background desktop study guard with transparent always-on-top overlays and on-device webcam drowsiness detection.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -43,7 +43,8 @@
         "nsis",
         "portable"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
     }
   }
 }
