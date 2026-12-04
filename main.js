@@ -5,6 +5,7 @@ let mainWindow = null;
 let overlayWindow = null;
 let tray = null;
 let isQuitting = false;
+let pomoVisible = true;
 
 function createOverlayWindow() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
@@ -42,7 +43,7 @@ function createMainWindow() {
     minHeight: 540,
     backgroundColor: '#14151a',
     title: 'Boohoo',
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -66,7 +67,6 @@ function createTray() {
   const icon = nativeImage.createFromPath(iconPath).resize({ width: 18, height: 18 });
   tray = new Tray(icon);
   tray.setToolTip('Boohoo (Running in Background)');
-  let pomoVisible = true;
   const menu = Menu.buildFromTemplate([
     { label: 'Open App & Detection View', click: () => { mainWindow.show(); mainWindow.focus(); } },
     { label: 'Hide App to Background', click: () => mainWindow.hide() },
@@ -116,12 +116,18 @@ app.whenReady().then(() => {
   });
 
   ipcMain.on('to-overlay', (_e, payload) => {
+    if (payload && payload.type === 'pomo-visibility') {
+      pomoVisible = !!payload.visible;
+    }
     if (overlayWindow && !overlayWindow.isDestroyed()) {
       overlayWindow.webContents.send('from-main', payload);
     }
   });
 
   ipcMain.on('to-main', (_e, payload) => {
+    if (payload && payload.type === 'pomo-visibility-sync') {
+      pomoVisible = !!payload.visible;
+    }
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('from-overlay', payload);
     }

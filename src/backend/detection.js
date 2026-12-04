@@ -16,22 +16,23 @@ export const CONFIG = {
   fps: 12,
   calibrationSeconds: 10,
   drowsyWindowSec: 60,
-  drowsyWarmupSec: 20,
-  drowsyPerclosThreshold: 0.35,
-  slowBlinkMinSec: 0.65,
-  slowBlinkMaxSec: 2.6,
-  slowBlinkCount30s: 4,
-  nodDipDeg: 22,
-  nodCount60s: 3,
-  drowsyRearmSec: 25,
+  drowsyWarmupSec: 10,
+  drowsyPerclosThreshold: 0.26,
+  slowBlinkMinSec: 0.50,
+  slowBlinkMaxSec: 3.5,
+  slowBlinkCount30s: 3,
+  nodDipDeg: 18,
+  nodCount60s: 2,
+  drowsyRearmSec: 18,
   asleepEyesClosedSec: 9,
+  asleepFlickerGraceSec: 0.65,
   asleepSlumpDeg: 36,
   asleepSlumpSec: 12,
   asleepNoFaceBodyStillSec: 25,
   awayIgnoreSec: 8,
   awaySettleSec: 5,
   awakeConfirmSec: 2.5,
-  eyeSensMultiplier: 0.62,
+  eyeSensMultiplier: 0.68,
 };
 
 function dist2D(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
@@ -71,7 +72,7 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
   let _prevFace = null, _prevHand = null, _prevPose = null;
   let _frames = [], _blinkStart = null, _slowBlinks = [], _nodDipped = false, _nodTimes = [];
   let _drowsyArmed = true, _drowsyNormalSince = null;
-  let _eyesClosedSince = null, _slumpSince = null, _noFaceStillSince = null;
+  let _eyesClosedSince = null, _lastEyesClosedAt = 0, _slumpSince = null, _noFaceStillSince = null;
   let _asleepLocked = false, _awakeSince = null, _cooldownUntil = 0;
   let _awayStart = null, _isAway = false, _returnedAt = null;
   let _lastHandActiveAt = 0, _lastBodyMoveAt = 0;
@@ -183,14 +184,18 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
       return s[Math.floor(s.length / 2)];
     };
 
+    const rawEar = samples.ear.length ? med(samples.ear) : 0.27;
+    const rawBlink = samples.blink.length ? med(samples.blink) : 0.1;
+
     _base = {
-      ear: Math.max(0.16, samples.ear.length ? med(samples.ear) : 0.27),
-      blink: Math.min(0.35, samples.blink.length ? med(samples.blink) : 0.1),
+      ear: Math.max(0.16, Math.min(0.42, rawEar)),
+      blink: Math.max(0.0, Math.min(0.30, rawBlink)),
       pitch: med(samples.pitch),
       roll: med(samples.roll),
     };
     _emaEar = _base.ear; _emaBlink = _base.blink; _emaPitch = _base.pitch; _emaRoll = _base.roll;
     _frames = []; _slowBlinks = []; _nodTimes = []; _drowsyArmed = true; _asleepLocked = false;
+    _eyesClosedSince = null; _lastEyesClosedAt = 0; _slumpSince = null; _noFaceStillSince = null;
     _calibrating = false;
     _running = true;
     console.log('[Backend/Detection] Calibrated:', _base);
@@ -208,7 +213,7 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
 
   function triggerAsleep() {
     _asleepLocked = true;
-    _eyesClosedSince = null; _slumpSince = null; _noFaceStillSince = null;
+    _eyesClosedSince = null; _lastEyesClosedAt = 0; _slumpSince = null; _noFaceStillSince = null;
     console.log('[Backend/Detection] State -> ASLEEP');
     onStateChange && onStateChange('ASLEEP');
   }
@@ -260,24 +265,32 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
       const lookDown = ((bs.find(c => c.categoryName === 'eyeLookDownLeft')?.score ?? 0) + (bs.find(c => c.categoryName === 'eyeLookDownRight')?.score ?? 0)) / 2;
       const ang = computeAngles(lms, fRes.facialTransformationMatrixes?.[0]);
 
-      _emaEar = 0.40 * ear + 0.60 * _emaEar;
-      _emaBlink = 0.40 * b + 0.60 * _emaBlink;
+      _emaEar = 0.42 * ear + 0.58 * _emaEar;
+      _emaBlink = 0.42 * b + 0.58 * _emaBlink;
       _emaPitch = 0.30 * ang.pitch + 0.70 * _emaPitch;
       _emaRoll = 0.30 * ang.roll + 0.70 * _emaRoll;
 
       const pitchDeltaNow = Math.abs(_emaPitch - _base.pitch);
-      lookingDown = lookDown > 0.38 || (pitchDeltaNow > 10 && pitchDeltaNow < 34);
+      lookingDown = lookDown > 0.40 || (pitchDeltaNow > 12 && pitchDeltaNow < 34);
 
-      // Require genuinely shut eyes (not just eyelids lowered while looking down at keyboard/notebook!)
-      const earClosed = _emaEar < (_base.ear * CONFIG.eyeSensMultiplier);
-      const blinkStrong = _emaBlink > Math.max(0.56, _base.blink + 0.38);
-      const blinkVeryStrong = _emaBlink > 0.74;
+      // Spectacles-resilient calibrated closure check:
+      // Works even when glasses frames/glare dampen either EAR or eyeBlink blendshape.
+      const earRatio = _emaEar / Math.max(0.14, _base.ear);
+      const blinkRise = _emaBlink - _base.blink;
+      const earClosed = earRatio < CONFIG.eyeSensMultiplier;
+      const earVeryClosed = earRatio < (CONFIG.eyeSensMultiplier - 0.10);
+      const blinkClosed = _emaBlink > Math.max(0.46, _base.blink + 0.28);
+      const blinkVeryStrong = _emaBlink > Math.max(0.62, _base.blink + 0.42);
 
       if (lookingDown && !blinkVeryStrong) {
-        // When looking down at keyboard or notebook, only count as closed if BOTH signals strongly agree
-        eyesClosed = earClosed && _emaBlink > Math.max(0.65, _base.blink + 0.44);
+        // When looking down at keyboard/notebook, require strong agreement to prevent false alarms
+        eyesClosed = (earClosed && _emaBlink > Math.max(0.56, _base.blink + 0.36)) || (_emaBlink > 0.72 && earRatio < 0.78);
       } else {
-        eyesClosed = (blinkStrong && earClosed) || (blinkVeryStrong && _emaEar < _base.ear * 0.78);
+        eyesClosed =
+          (blinkClosed && earRatio < Math.min(0.84, CONFIG.eyeSensMultiplier + 0.14)) ||
+          (earClosed && blinkRise > 0.16) ||
+          earVeryClosed ||
+          (blinkVeryStrong && earRatio < 0.88);
       }
 
       const nose = lms[1], iod = Math.max(0.02, dist2D(lms[33], lms[263]));
@@ -292,7 +305,7 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
     if (isBreakActive && isBreakActive()) {
       status = 'On Break';
       exception = 'Break active — guard paused';
-      _eyesClosedSince = null;
+      _eyesClosedSince = null; _lastEyesClosedAt = 0;
     } else {
       const absent = _poseLM ? (!hasFace && !hasBody) : !hasFace;
       if (absent) {
@@ -300,7 +313,7 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
         if ((now - _awayStart) / 1000 >= CONFIG.awayIgnoreSec) {
           _isAway = true; status = 'User Away'; exception = 'User away — paused';
         }
-        _eyesClosedSince = null;
+        _eyesClosedSince = null; _lastEyesClosedAt = 0;
       } else if (_isAway) {
         _awayStart = null;
         if (!_returnedAt) _returnedAt = now;
@@ -313,20 +326,23 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
         _awayStart = null;
         const pitchDelta = Math.abs(_emaPitch - _base.pitch);
 
-        if (hasFace && ((pitchDelta > 10 && handsMoving) || (lookingDown && !eyesClosed && faceMotion > 0.004))) {
-          status = 'Working'; exception = 'Typing / writing in notebook — suppressed'; _eyesClosedSince = null;
+        if (hasFace && !eyesClosed && ((pitchDelta > 10 && handsMoving) || (lookingDown && faceMotion > 0.004))) {
+          status = 'Working'; exception = 'Typing / writing in notebook — suppressed';
+          if (!_lastEyesClosedAt || (now - _lastEyesClosedAt) / 1000 > CONFIG.asleepFlickerGraceSec) {
+            _eyesClosedSince = null;
+          }
         } else if (now < _cooldownUntil) {
           status = 'Monitoring';
-          _eyesClosedSince = null; _slumpSince = null; _noFaceStillSince = null;
+          _eyesClosedSince = null; _lastEyesClosedAt = 0; _slumpSince = null; _noFaceStillSince = null;
         } else if (_asleepLocked) {
           status = 'ASLEEP';
-          const upright = hasFace && Math.abs(_emaPitch - _base.pitch) < 20 && Math.abs(_emaRoll - _base.roll) < 20;
+          const upright = hasFace && Math.abs(_emaPitch - _base.pitch) < 22 && Math.abs(_emaRoll - _base.roll) < 22;
           if (hasFace && !eyesClosed && upright) {
             if (!_awakeSince) _awakeSince = now;
-            if ((now - _awakeSince) / 1000 >= 2.5) {
+            if ((now - _awakeSince) / 1000 >= CONFIG.awakeConfirmSec) {
               _asleepLocked = false; _drowsyArmed = true; _awakeSince = null;
               _frames = []; _slowBlinks = []; _nodTimes = [];
-              _eyesClosedSince = null; _slumpSince = null; _noFaceStillSince = null;
+              _eyesClosedSince = null; _lastEyesClosedAt = 0; _slumpSince = null; _noFaceStillSince = null;
               status = 'Monitoring';
               console.log('[Backend/Detection] User awake confirmed — re-armed');
             }
@@ -344,24 +360,44 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
               _blinkStart = null;
             }
             _slowBlinks = _slowBlinks.filter(t => now - t < 30000);
-            // Only count a head nod if eyes were also closing (ignores normal glances down at keyboard/notebook!)
-            if (!_nodDipped && pitchDelta > CONFIG.nodDipDeg && _emaBlink > 0.52) _nodDipped = true;
+            // Count drowsy head nod when eyes are also closing (ignores normal keyboard glances)
+            if (!_nodDipped && pitchDelta > CONFIG.nodDipDeg && (_emaBlink > 0.44 || eyesClosed)) _nodDipped = true;
             else if (_nodDipped && pitchDelta < CONFIG.nodDipDeg * 0.5) { _nodDipped = false; _nodTimes.push(now); }
             _nodTimes = _nodTimes.filter(t => now - t < CONFIG.drowsyWindowSec * 1000);
           }
 
+          // Flicker-tolerant closed-eyes streak timer (prevents 1-frame glasses/glare glitches from resetting long asleep delays)
+          if (hasFace && eyesClosed) {
+            if (!_eyesClosedSince) _eyesClosedSince = now;
+            _lastEyesClosedAt = now;
+            asleepSec = (now - _eyesClosedSince) / 1000;
+          } else if (_eyesClosedSince && (now - _lastEyesClosedAt) / 1000 <= CONFIG.asleepFlickerGraceSec) {
+            asleepSec = (now - _eyesClosedSince) / 1000;
+          } else {
+            _eyesClosedSince = null;
+            asleepSec = 0;
+          }
+
           const span = _frames.length > 1 ? (_frames[_frames.length - 1].ts - _frames[0].ts) / 1000 : 0;
           const perclos = _frames.length ? _frames.filter(f => f.eyesClosed).length / _frames.length : 0;
+          const earlyDrowsySec = Math.max(2.5, Math.min(4.0, CONFIG.asleepEyesClosedSec * 0.45));
 
-          if (_drowsyArmed && span >= CONFIG.drowsyWarmupSec) {
-            if (perclos >= CONFIG.drowsyPerclosThreshold || _slowBlinks.length >= CONFIG.slowBlinkCount30s || _nodTimes.length >= CONFIG.nodCount60s) {
+          if (_drowsyArmed) {
+            const sustainedDrowsy = span >= CONFIG.drowsyWarmupSec && (
+              perclos >= CONFIG.drowsyPerclosThreshold ||
+              _slowBlinks.length >= CONFIG.slowBlinkCount30s ||
+              _nodTimes.length >= CONFIG.nodCount60s
+            );
+            const earlyCloseWarning = asleepSec >= earlyDrowsySec && asleepSec < CONFIG.asleepEyesClosedSec;
+
+            if (sustainedDrowsy || earlyCloseWarning) {
               _drowsyArmed = false; _drowsyNormalSince = null; status = 'DROWSY';
               console.log('[Backend/Detection] State -> DROWSY');
               onStateChange && onStateChange('DROWSY');
             }
-          } else if (!_drowsyArmed) {
-            // Re-arm once user stays mostly alert (<15% closed) for 15s (normal blinks won't reset this!)
-            if (hasFace && perclos < 0.15) {
+          } else {
+            // Re-arm once user stays mostly alert (<15% closed) for 15s
+            if (hasFace && !eyesClosed && perclos < 0.15) {
               if (!_drowsyNormalSince) _drowsyNormalSince = now;
               if ((now - _drowsyNormalSince) / 1000 >= 15) {
                 _drowsyArmed = true; _drowsyNormalSince = null;
@@ -370,13 +406,12 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
             } else { _drowsyNormalSince = null; }
           }
 
-          if (hasFace && eyesClosed) {
-            if (!_eyesClosedSince) _eyesClosedSince = now;
-            asleepSec = (now - _eyesClosedSince) / 1000;
-            if (asleepSec >= CONFIG.asleepEyesClosedSec) triggerAsleep();
-          } else { _eyesClosedSince = null; }
+          if (asleepSec >= CONFIG.asleepEyesClosedSec) {
+            triggerAsleep();
+          }
 
-          const slumped = hasFace && (Math.abs(_emaPitch - _base.pitch) > CONFIG.asleepSlumpDeg || Math.abs(_emaRoll - _base.roll) > CONFIG.asleepSlumpDeg);
+          // Require eyesClosed for slump so resting chin/head while wide awake never false-triggers
+          const slumped = hasFace && eyesClosed && (Math.abs(_emaPitch - _base.pitch) > CONFIG.asleepSlumpDeg || Math.abs(_emaRoll - _base.roll) > CONFIG.asleepSlumpDeg);
           if (slumped && faceMotion < 0.008 && !handsMoving) {
             if (!_slumpSince) _slumpSince = now;
             if ((now - _slumpSince) / 1000 >= CONFIG.asleepSlumpSec) triggerAsleep();
@@ -410,6 +445,7 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
     _awakeSince = null;
     _drowsyNormalSince = null;
     _eyesClosedSince = null;
+    _lastEyesClosedAt = 0;
     _slumpSince = null;
     _noFaceStillSince = null;
     _frames = [];

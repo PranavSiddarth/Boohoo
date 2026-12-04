@@ -4,8 +4,11 @@ A Mist & Charcoal background desktop study guard that keeps on-device webcam dro
 
 ## Download & Run (No Terminal Required)
 1. Open the **Releases** section on the right side of this GitHub page.
-2. Download **Boohoo-1.0.0-arm64.dmg** (Apple Silicon Mac), **Boohoo-1.0.0.dmg** (Intel Mac), or **Boohoo Setup 1.0.0.exe** (Windows).
-3. Double-click to install and open **Boohoo** like any normal app!
+2. Download **Boohoo-1.0.0-arm64.dmg** (Apple Silicon Mac) or **Boohoo.Setup.1.0.0.exe** / **Boohoo.1.0.0.exe** (Windows).
+3. **First-time open (unsigned hackathon build):**
+   - **Windows:** If Microsoft Defender SmartScreen pops up, click **More info → Run anyway**.
+   - **macOS:** Drag **Boohoo** into Applications, then run `xattr -cr /Applications/Boohoo.app` once in Terminal before opening.
+4. **Or run directly from source:** `npm install && npm start` (no OS warnings).
 
 ## How It Works
 - **Background Guard**: Open Boohoo to calibrate your face for 10 seconds and adjust settings, then click **Minimize to Overlay**. Detection keeps running silently in the background with 100% on-device MediaPipe vision (no video ever leaves your laptop).

@@ -14,13 +14,17 @@
       <div class="pomo-meter-track"><div class="pomo-meter-fill" id="pomo-fill"></div></div>
       <div class="pomo-mini-controls">
         <button class="icon-btn" id="btn-play" title="Start / Pause">▶</button>
-        <button class="icon-btn" id="btn-collapse" title="Minimize">−</button>
+        <button class="icon-btn" id="btn-collapse" title="Minimize to Pill">−</button>
         <button class="icon-btn" id="btn-open-app" title="Open App Settings">⚙</button>
+        <button class="icon-btn close-btn" id="btn-close-pomo" title="Close Overlay (keeps running in background)">×</button>
       </div>
     </div>
-    <button class="pomo-collapsed-pill" id="btn-expand">
-      <img src="assets/ghost_reading.png" alt="" /><span id="pomo-pill-time">25:00</span>
-    </button>
+    <div class="pomo-collapsed-wrap">
+      <button class="pomo-collapsed-pill" id="btn-expand" title="Expand Pomodoro">
+        <img src="assets/ghost_reading.png" alt="" /><span id="pomo-pill-time">25:00</span>
+      </button>
+      <button class="pomo-pill-close" id="btn-close-pomo-pill" title="Close Overlay (keeps running in background)">×</button>
+    </div>
   </aside>
 
   <div class="hydration-dropdown interactive" id="hydration-dropdown">

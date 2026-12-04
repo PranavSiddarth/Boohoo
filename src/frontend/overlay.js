@@ -16,14 +16,30 @@ $('btn-play').addEventListener('click', () => window.desktopBridge?.sendToMain({
 $('btn-open-app').addEventListener('click', () => window.desktopBridge?.showMain());
 $('btn-collapse').addEventListener('click', () => $('pomo-overlay').classList.add('collapsed'));
 $('btn-expand').addEventListener('click', () => $('pomo-overlay').classList.remove('collapsed'));
-$('btn-hydra-ok').addEventListener('click', () => $('hydration-dropdown').classList.remove('visible'));
 
-$('btn-drowsy-ok').addEventListener('click', () => {
-  $('drowsy-peek-wrap').classList.remove('peek');
-  window.desktopBridge?.sendToMain({ type: 'drowsy-dismissed' });
+function closePomoOverlay() {
+  $('pomo-overlay').classList.add('hidden-completely');
+  window.desktopBridge?.setOverlayIgnoreMouse(true);
+  window.desktopBridge?.sendToMain({ type: 'pomo-visibility-sync', visible: false });
+}
+$('btn-close-pomo').addEventListener('click', closePomoOverlay);
+$('btn-close-pomo-pill').addEventListener('click', closePomoOverlay);
+
+$('btn-hydra-ok').addEventListener('click', () => {
+  $('hydration-dropdown').classList.remove('visible');
+  window.desktopBridge?.setOverlayIgnoreMouse(true);
 });
 
+function dismissDrowsy() {
+  $('drowsy-peek-wrap').classList.remove('peek');
+  window.desktopBridge?.setOverlayIgnoreMouse(true);
+  window.desktopBridge?.sendToMain({ type: 'drowsy-dismissed' });
+}
+$('btn-drowsy-ok').addEventListener('click', (e) => { e.stopPropagation(); dismissDrowsy(); });
+$('drowsy-peek-wrap').addEventListener('click', dismissDrowsy);
+
 let roamTicker = null;
+let jumpscareTimer = null;
 let rx = 200, ry = 200, rvx = 0, rvy = 0;
 let targetX = 400, targetY = 300, nextRetargetAt = 0;
 
@@ -86,15 +102,24 @@ function startRoam() {
   }, 16);
 }
 
-$('roaming-ghost').addEventListener('click', () => {
+function dismissAsleep() {
+  clearTimeout(jumpscareTimer);
+  jumpscareTimer = null;
   clearInterval(roamTicker);
+  roamTicker = null;
+  $('jumpscare-overlay').classList.remove('active');
   $('roaming-ghost').classList.remove('visible');
+  window.desktopBridge?.setOverlayIgnoreMouse(true);
   window.desktopBridge?.sendToMain({ type: 'asleep-dismissed' });
-});
+}
+
+$('roaming-ghost').addEventListener('click', dismissAsleep);
+$('jumpscare-overlay').addEventListener('click', dismissAsleep);
 
 window.desktopBridge?.onFromMain((msg) => {
   if (msg.type === 'pomo-visibility') {
     $('pomo-overlay').classList.toggle('hidden-completely', !msg.visible);
+    if (!msg.visible) window.desktopBridge?.setOverlayIgnoreMouse(true);
   } else if (msg.type === 'opacity') {
     document.documentElement.style.setProperty('--overlay-opacity', (msg.value / 100).toFixed(2));
   } else if (msg.type === 'pomo-state') {
@@ -112,6 +137,7 @@ window.desktopBridge?.onFromMain((msg) => {
     $('drowsy-peek-wrap').classList.remove('peek');
     const ov = $('jumpscare-overlay');
     ov.classList.add('active');
-    setTimeout(() => { ov.classList.remove('active'); startRoam(); }, 4500);
+    clearTimeout(jumpscareTimer);
+    jumpscareTimer = setTimeout(() => { ov.classList.remove('active'); startRoam(); }, 4500);
   }
 });

@@ -25,7 +25,8 @@
       "preload.js",
       "package.json",
       "src/**/*",
-      "build/icon.png"
+      "build/icon.png",
+      "build/icon.ico"
     ],
     "mac": {
       "category": "public.app-category.productivity",
@@ -43,8 +44,7 @@
         "nsis",
         "portable"
       ],
-      "icon": "build/icon.png",
-      "signAndEditExecutable": false
+      "icon": "build/icon.ico"
     }
   }
 }

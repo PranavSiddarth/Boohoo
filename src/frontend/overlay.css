@@ -34,8 +34,8 @@ html, body {
   50% { transform: translateY(-7px) rotate(1.8deg) scale(1.03); }
 }
 .pomo-widget-body {
-  width: 104px; background: linear-gradient(180deg, rgba(46,48,58,0.94), rgba(24,25,32,0.96));
-  border: 1px solid rgba(184,196,204,0.3); border-radius: 18px; padding: 18px 10px 10px;
+  width: 126px; background: linear-gradient(180deg, rgba(46,48,58,0.94), rgba(24,25,32,0.96));
+  border: 1px solid rgba(184,196,204,0.3); border-radius: 18px; padding: 18px 8px 10px;
   box-shadow: 0 12px 30px rgba(0,0,0,0.5); display: flex; flex-direction: column; align-items: center; gap: 8px;
 }
 .pomo-time-top { font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -50,22 +50,30 @@ html, body {
   background: linear-gradient(180deg, #eef2f5 0%, #b8c4cc 28%, #6b7785 65%, #323542 100%);
   transition: height 0.6s linear;
 }
-.pomo-mini-controls { display: flex; gap: 5px; }
+.pomo-mini-controls { display: flex; gap: 4px; }
 .icon-btn {
-  width: 26px; height: 26px; border-radius: 8px; background: var(--charcoal-800);
+  width: 24px; height: 24px; border-radius: 7px; background: var(--charcoal-800);
   border: 1px solid rgba(184,196,204,0.24); color: var(--mist-100); font-size: 0.7rem; cursor: pointer;
 }
 .icon-btn:hover { background: var(--charcoal-600); }
+.icon-btn.close-btn:hover { background: rgba(239, 68, 68, 0.35); border-color: rgba(248, 113, 113, 0.6); }
 
 .pomo-overlay.collapsed .pomo-ghost-stage,
 .pomo-overlay.collapsed .pomo-widget-body { display: none; }
+.pomo-collapsed-wrap { display: none; align-items: center; gap: 4px; }
+.pomo-overlay.collapsed .pomo-collapsed-wrap { display: inline-flex; }
 .pomo-collapsed-pill {
-  display: none; align-items: center; gap: 6px; background: rgba(30,32,40,0.94);
+  display: inline-flex; align-items: center; gap: 6px; background: rgba(30,32,40,0.94);
   border: 1px solid rgba(184,196,204,0.32); border-radius: 999px; padding: 6px 10px;
   color: var(--mist-100); font-size: 0.76rem; font-weight: 700; cursor: pointer;
 }
 .pomo-collapsed-pill img { width: 22px; height: 22px; object-fit: contain; }
-.pomo-overlay.collapsed .pomo-collapsed-pill { display: inline-flex; }
+.pomo-pill-close {
+  width: 22px; height: 22px; border-radius: 999px; background: rgba(30,32,40,0.94);
+  border: 1px solid rgba(184,196,204,0.32); color: var(--mist-300); font-size: 0.75rem; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.pomo-pill-close:hover { background: rgba(239, 68, 68, 0.4); color: #fff; }
 
 .hydration-dropdown {
   position: fixed; top: -160px; left: 50%; transform: translateX(-50%);
@@ -87,7 +95,7 @@ html, body {
 .drowsy-peek-wrap {
   position: fixed; right: -280px; top: 50%; transform: translateY(-50%);
   display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
-  transition: right 0.7s cubic-bezier(0.34,1.15,0.64,1);
+  transition: right 0.7s cubic-bezier(0.34,1.15,0.64,1); cursor: pointer;
 }
 .drowsy-peek-wrap.peek { right: 14px; }
 .drowsy-ghost-sprite {
@@ -107,7 +115,7 @@ html, body {
   position: fixed; inset: 0;
   background: radial-gradient(circle at center, rgba(46,49,60,0.92), rgba(14,15,20,0.96));
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
-  opacity: 0; pointer-events: none; transition: opacity 0.14s ease;
+  opacity: 0; pointer-events: none; transition: opacity 0.14s ease; cursor: pointer;
 }
 .jumpscare-overlay.active {
   opacity: 1; pointer-events: all;

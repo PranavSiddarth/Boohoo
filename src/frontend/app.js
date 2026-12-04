@@ -21,8 +21,8 @@ function showToast(msg) {
 
 // ── 1. REAL HUMAN VOICEOVER & ALERT AUDIO ENGINE ──
 const Sound = (() => {
-  let ctx = null, master = null, muted = false, vol = 0.75;
-  let drowsyTimer = null, asleepTimer = null;
+  let ctx = null, master = null, alertBus = null, muted = false, vol = 0.75;
+  let drowsyTimer = null, asleepTimer = null, voiceDelayTimer = null;
   let activeVoice = null;
 
   const CLIPS = {
@@ -40,12 +40,30 @@ const Sound = (() => {
       master = ctx.createGain();
       master.gain.value = muted ? 0 : vol;
       master.connect(ctx.destination);
+      alertBus = ctx.createGain();
+      alertBus.gain.value = 1;
+      alertBus.connect(master);
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     return ctx;
   }
 
-  function playTone(freq, offset, dur, type = 'triangle', peak = 0.25) {
+  function resetAlertBus() {
+    const ac = ensure();
+    if (alertBus) {
+      alertBus.gain.cancelScheduledValues(ac.currentTime);
+      alertBus.gain.setValueAtTime(1, ac.currentTime);
+    }
+  }
+
+  function silenceAlertBus() {
+    if (alertBus && ctx) {
+      alertBus.gain.cancelScheduledValues(ctx.currentTime);
+      alertBus.gain.setValueAtTime(0, ctx.currentTime);
+    }
+  }
+
+  function playTone(freq, offset, dur, type = 'triangle', peak = 0.25, useMaster = false) {
     try {
       const ac = ensure(), t = ac.currentTime + offset;
       const osc = ac.createOscillator(), g = ac.createGain();
@@ -53,15 +71,22 @@ const Sound = (() => {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(peak, t + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      osc.connect(g); g.connect(master);
+      osc.connect(g); g.connect(useMaster ? master : alertBus);
       osc.start(t); osc.stop(t + dur + 0.03);
     } catch (_) {}
+  }
+
+  function stopAllClipsOnly() {
+    Object.values(CLIPS).forEach(clip => {
+      try { clip.pause(); clip.currentTime = 0; } catch (_) {}
+    });
+    activeVoice = null;
   }
 
   function playClip(key) {
     if (muted) return;
     try {
-      if (activeVoice) { activeVoice.pause(); activeVoice.currentTime = 0; }
+      stopAllClipsOnly();
       const clip = CLIPS[key];
       if (!clip) return;
       clip.volume = Math.min(1, vol);
@@ -71,31 +96,40 @@ const Sound = (() => {
     } catch (_) {}
   }
 
+  function scheduleClip(key, delayMs) {
+    if (voiceDelayTimer) { clearTimeout(voiceDelayTimer); voiceDelayTimer = null; }
+    voiceDelayTimer = setTimeout(() => {
+      voiceDelayTimer = null;
+      playClip(key);
+    }, delayMs);
+  }
+
   function stopVoice() {
-    if (activeVoice) {
-      try { activeVoice.pause(); activeVoice.currentTime = 0; } catch (_) {}
-      activeVoice = null;
-    }
+    if (voiceDelayTimer) { clearTimeout(voiceDelayTimer); voiceDelayTimer = null; }
+    stopAllClipsOnly();
+    silenceAlertBus();
   }
 
   function playChime() {
-    playTone(659.25, 0, 0.35, 'sine', 0.20);
-    playTone(880, 0.16, 0.45, 'sine', 0.22);
+    playTone(659.25, 0, 0.35, 'sine', 0.20, true);
+    playTone(880, 0.16, 0.45, 'sine', 0.22, true);
   }
 
   function playHydrationAlert() {
     playChime();
-    setTimeout(() => playClip('hydrate'), 280);
+    scheduleClip('hydrate', 280);
   }
 
   function playDrowsyAlert() {
     stopDrowsyAlert();
+    resetAlertBus();
     const keys = ['drowsy1', 'drowsy2'];
     let i = 0;
     const pulse = () => {
+      resetAlertBus();
       playTone(784, 0, 0.16, 'triangle', 0.24);
       playTone(1046.5, 0.16, 0.24, 'triangle', 0.28);
-      setTimeout(() => playClip(keys[i++ % keys.length]), 260);
+      scheduleClip(keys[i++ % keys.length], 260);
     };
     pulse();
     drowsyTimer = setInterval(pulse, 6200);
@@ -109,6 +143,7 @@ const Sound = (() => {
   function playSpookyImpact(isInitial = true) {
     try {
       const ac = ensure(), now = ac.currentTime;
+      resetAlertBus();
 
       // 1. Sudden horror slam (loud sub-bass drop + distorted crunch)
       const sub = ac.createOscillator(), subG = ac.createGain();
@@ -117,7 +152,7 @@ const Sound = (() => {
       sub.frequency.exponentialRampToValueAtTime(28, now + 0.85);
       subG.gain.setValueAtTime(0.95, now);
       subG.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
-      sub.connect(subG); subG.connect(master);
+      sub.connect(subG); subG.connect(alertBus);
       sub.start(now); sub.stop(now + 1.2);
 
       // 2. Sharp explosive noise burst (classic jumpscare 'SHHHK-BOOM!')
@@ -138,7 +173,7 @@ const Sound = (() => {
       nFilter.Q.value = 1.4;
       const nGain = ac.createGain();
       nGain.gain.setValueAtTime(isInitial ? 0.85 : 0.45, now);
-      nSrc.connect(nFilter); nFilter.connect(nGain); nGain.connect(master);
+      nSrc.connect(nFilter); nFilter.connect(nGain); nGain.connect(alertBus);
       nSrc.start(now);
 
       // 3. Cinematic horror violin/brass screech cluster (dissonant tritone + minor 2nd)
@@ -162,7 +197,7 @@ const Sound = (() => {
         g.gain.exponentialRampToValueAtTime(peak, now + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0008, now + screechDur);
 
-        osc.connect(filt); filt.connect(g); g.connect(master);
+        osc.connect(filt); filt.connect(g); g.connect(alertBus);
         osc.start(now); osc.stop(now + screechDur + 0.05);
       });
     } catch (_) {}
@@ -171,13 +206,14 @@ const Sound = (() => {
   function playAsleepAlert() {
     stopDrowsyAlert();
     stopAsleepAlert();
+    resetAlertBus();
     // Initial full jumpscare sting + human eerie voiceover
     playSpookyImpact(true);
-    setTimeout(() => playClip('asleep'), 450);
+    scheduleClip('asleep', 450);
     // Repeat urgent sting + voiceover while roaming ghost is active
     asleepTimer = setInterval(() => {
       playSpookyImpact(false);
-      setTimeout(() => playClip('asleep'), 350);
+      scheduleClip('asleep', 350);
     }, 5600);
   }
 
@@ -269,28 +305,49 @@ const Ambience = (() => {
     return buf;
   }
 
-  function playRaindropPlink(ac) {
+  function playRaindropPlink(ac, bigDrop = false) {
     try {
       const now = ac.currentTime;
+      const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+      const dest = pan || ambGain;
+      if (pan) {
+        pan.pan.value = (Math.random() * 2 - 1) * 0.88;
+        pan.connect(ambGain);
+      }
+
+      // 1. Crisp micro-splash surface impact tick (makes raindrops unmistakably distinct)
+      const tickLen = Math.floor(ac.sampleRate * (bigDrop ? 0.018 : 0.011));
+      const tickBuf = ac.createBuffer(1, tickLen, ac.sampleRate);
+      const tickData = tickBuf.getChannelData(0);
+      for (let i = 0; i < tickLen; i++) {
+        const env = Math.exp(-i / (tickLen * 0.28));
+        tickData[i] = (Math.random() * 2 - 1) * env;
+      }
+      const tickSrc = ac.createBufferSource();
+      tickSrc.buffer = tickBuf;
+      const tickFilt = ac.createBiquadFilter();
+      tickFilt.type = 'bandpass';
+      tickFilt.frequency.value = bigDrop ? (1900 + Math.random() * 1400) : (2600 + Math.random() * 2200);
+      tickFilt.Q.value = 2.6;
+      const tickG = ac.createGain();
+      tickG.gain.value = bigDrop ? (0.14 + Math.random() * 0.08) : (0.06 + Math.random() * 0.05);
+      tickSrc.connect(tickFilt); tickFilt.connect(tickG); tickG.connect(dest);
+      tickSrc.start(now);
+
+      // 2. Clear water-droplet resonant bubble chirp
       const osc = ac.createOscillator();
       const g = ac.createGain();
-      const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
-      const baseF = 900 + Math.random() * 1900;
+      const baseF = bigDrop ? (680 + Math.random() * 820) : (1150 + Math.random() * 1650);
+      const dur = bigDrop ? 0.075 : 0.048;
       osc.type = 'sine';
       osc.frequency.setValueAtTime(baseF, now);
-      osc.frequency.exponentialRampToValueAtTime(baseF * 1.45, now + 0.055);
-      const peak = 0.02 + Math.random() * 0.045;
+      osc.frequency.exponentialRampToValueAtTime(baseF * 1.55, now + dur);
+      const peak = bigDrop ? (0.055 + Math.random() * 0.045) : (0.022 + Math.random() * 0.028);
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(peak, now + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
-      osc.connect(g);
-      if (pan) {
-        pan.pan.value = (Math.random() * 2 - 1) * 0.85;
-        g.connect(pan); pan.connect(ambGain);
-      } else {
-        g.connect(ambGain);
-      }
-      osc.start(now); osc.stop(now + 0.1);
+      g.gain.exponentialRampToValueAtTime(peak, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.015);
+      osc.connect(g); g.connect(dest);
+      osc.start(now); osc.stop(now + dur + 0.025);
     } catch (_) {}
   }
 
@@ -305,7 +362,7 @@ const Ambience = (() => {
       src.buffer = createNoiseBuffer(ac, 'white');
       src.loop = true;
       const lpf = ac.createBiquadFilter();
-      lpf.type = 'lowpass'; lpf.frequency.value = 6500;
+      lpf.type = 'lowpass'; lpf.frequency.value = 3000;
       src.connect(lpf); lpf.connect(ambGain);
       src.start();
       activeNodes.push(src, lpf);
@@ -323,16 +380,16 @@ const Ambience = (() => {
       src.buffer = createNoiseBuffer(ac, 'pink');
       src.loop = true;
       const bpf = ac.createBiquadFilter();
-      bpf.type = 'bandpass'; bpf.frequency.value = 1100; bpf.Q.value = 0.55;
+      bpf.type = 'bandpass'; bpf.frequency.value = 950; bpf.Q.value = 0.48;
       const bedG = ac.createGain();
-      bedG.gain.value = 0.85;
+      bedG.gain.value = 0.56;
       src.connect(bpf); bpf.connect(bedG); bedG.connect(ambGain);
       src.start();
       activeNodes.push(src, bpf, bedG);
       rainDropTimer = setInterval(() => {
-        if (Math.random() < 0.72) playRaindropPlink(ac);
-        if (Math.random() < 0.35) setTimeout(() => playRaindropPlink(ac), 85);
-      }, 160);
+        if (Math.random() < 0.85) playRaindropPlink(ac, Math.random() < 0.32);
+        if (Math.random() < 0.52) setTimeout(() => playRaindropPlink(ac, Math.random() < 0.25), 35 + Math.random() * 55);
+      }, 115);
     } else if (track === 'binaural') {
       // Exact 40 Hz gamma binaural beat: 200 Hz Left Ear, 240 Hz Right Ear
       const merger = ac.createChannelMerger(2);
@@ -412,8 +469,8 @@ function setPomoVisible(v) {
 
 window.desktopBridge?.onFromOverlay((msg) => {
   if (msg.type === 'pomo-toggle') { Sound.unlock(); backend.togglePomodoro(); }
-  if (msg.type === 'drowsy-dismissed') { Sound.stopDrowsyAlert(); Sound.playChime(); backend.rearm(); }
-  if (msg.type === 'asleep-dismissed') { Sound.stopAsleepAlert(); Sound.playChime(); backend.rearm(); }
+  if (msg.type === 'drowsy-dismissed') { Sound.stopDrowsyAlert(); backend.rearm(); }
+  if (msg.type === 'asleep-dismissed') { Sound.stopAsleepAlert(); backend.rearm(); }
   if (msg.type === 'pomo-visibility-sync') {
     _pomoVisible = !!msg.visible;
     $('btn-toggle-pomo-vis').textContent = _pomoVisible ? 'Overlay: Visible' : 'Overlay: Hidden';
@@ -506,7 +563,7 @@ $('cfg-asleep-sec').addEventListener('input', (e) => {
 
 $('cfg-eye-sens').addEventListener('input', (e) => {
   const v = Number(e.target.value);
-  backend.config.eyeSensMultiplier = v === 1 ? 0.56 : v === 2 ? 0.62 : 0.68;
+  backend.config.eyeSensMultiplier = v === 1 ? 0.62 : v === 2 ? 0.68 : 0.74;
   $('val-eye-sens').textContent = v === 1 ? 'Relaxed' : v === 2 ? 'Normal' : 'Sensitive';
 });
 
