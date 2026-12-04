@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, session, dialog } = require('electron');
 const path = require('path');
 
 // Prevent multiple duplicate Boohoo instances on Windows/Mac
@@ -166,8 +166,30 @@ app.on('second-instance', () => {
   }
 });
 
+let cameraConsentGranted = false;
+
 app.whenReady().then(() => {
   setupAppMenu();
+
+  // Explicit privacy-first camera consent prompt before webcam ever turns on
+  session.defaultSession.setPermissionRequestHandler(async (_webContents, permission, callback) => {
+    if (permission === 'media') {
+      if (cameraConsentGranted) return callback(true);
+      const { response } = await dialog.showMessageBox(mainWindow || undefined, {
+        type: 'question',
+        buttons: ['Allow Camera', 'Deny'],
+        defaultId: 0,
+        cancelId: 1,
+        title: 'Camera Permission — Boohoo',
+        message: 'Allow Boohoo to use your webcam?',
+        detail: 'Boohoo runs 100% locally on your device to detect drowsiness. No video is ever recorded, stored, or sent anywhere.',
+      });
+      cameraConsentGranted = (response === 0);
+      return callback(cameraConsentGranted);
+    }
+    callback(false);
+  });
+
   if (process.platform === 'darwin' && app.dock) {
     const dockIcon = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png'));
     app.dock.setIcon(dockIcon);

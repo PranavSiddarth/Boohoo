@@ -157,9 +157,47 @@ const Sound = (() => {
     silenceAlertBus();
   }
 
+  function playBellNote(freq, offset, dur, peak = 0.22) {
+    try {
+      const ac = ensure(), t = ac.currentTime + offset;
+      // Fundamental warm sine + soft 2nd & 3rd bell harmonics for a lush studio chime
+      const partials = [
+        { mult: 1.0, amp: peak, decay: dur },
+        { mult: 2.0, amp: peak * 0.28, decay: dur * 0.65 },
+        { mult: 3.0, amp: peak * 0.10, decay: dur * 0.40 },
+      ];
+      partials.forEach(p => {
+        const osc = ac.createOscillator(), g = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * p.mult, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(p.amp, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + p.decay);
+        osc.connect(g); g.connect(master);
+        osc.start(t); osc.stop(t + p.decay + 0.04);
+      });
+    } catch (_) {}
+  }
+
   function playChime() {
-    playTone(659.25, 0, 0.35, 'sine', 0.20, true);
-    playTone(880, 0.16, 0.45, 'sine', 0.22, true);
+    playBellNote(659.25, 0, 0.55, 0.18);
+    playBellNote(880.00, 0.14, 0.75, 0.20);
+  }
+
+  function playPhaseChime(nextPhase) {
+    if (nextPhase === 'Break') {
+      // Focus ended -> Break starts: warm, rewarding ascending C-major-9th bell arpeggio
+      playBellNote(523.25, 0.00, 1.10, 0.20); // C5
+      playBellNote(659.25, 0.13, 1.15, 0.20); // E5
+      playBellNote(783.99, 0.26, 1.25, 0.22); // G5
+      playBellNote(987.77, 0.39, 1.35, 0.18); // B5
+      playBellNote(1046.5, 0.52, 1.65, 0.24); // C6 shimmer resolve
+    } else {
+      // Break ended -> Focus starts: crisp, energizing rising 3-note focus bell
+      playBellNote(392.00, 0.00, 0.85, 0.20); // G4
+      playBellNote(523.25, 0.16, 0.95, 0.22); // C5
+      playBellNote(783.99, 0.32, 1.35, 0.25); // G5
+    }
   }
 
   function playHydrationAlert() {
@@ -285,7 +323,7 @@ const Sound = (() => {
       if (master) master.gain.setTargetAtTime(muted ? 0 : vol, ctx.currentTime, 0.04);
       if (muted) stopVoice();
     },
-    playChime, playHydrationAlert, playDrowsyAlert, stopDrowsyAlert, playAsleepAlert, stopAsleepAlert,
+    playChime, playPhaseChime, playHydrationAlert, playDrowsyAlert, stopDrowsyAlert, playAsleepAlert, stopAsleepAlert,
   };
 })();
 
@@ -498,7 +536,7 @@ const backend = initStudyBackend({
     window.desktopBridge?.sendToOverlay({ type: 'pomo-state', ...state });
   },
   onPhaseSwitch: (phase, mins) => {
-    Sound.playChime();
+    Sound.playPhaseChime(phase);
     showToast(`${phase} started (${mins}m)`);
   },
   onHydration: () => {

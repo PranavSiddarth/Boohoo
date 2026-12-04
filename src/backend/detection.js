@@ -65,8 +65,10 @@ function withTimeout(p, ms, label) {
 
 export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onStateChange }) {
   let _mpMod = null, _mpVis = null, _faceLM = null, _handLM = null, _poseLM = null;
+  let _helpersLoading = false, _helpersTimer = null;
   let _stream = null, _worker = null, _running = false, _calibrating = false, _busy = false;
   let _frameCount = 0, _lastTs = 0, _fpsCount = 0, _fpsCheck = performance.now(), _fps = 0;
+  let _avgFaceMs = 20;
 
   let _base = null, _emaEar = null, _emaBlink = null, _emaPitch = null, _emaRoll = null;
   let _prevFace = null, _prevHand = null, _prevPose = null;
@@ -83,20 +85,6 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
     return _lastTs;
   }
 
-  async function createLandmarkerWithFallback(factory, opts) {
-    try {
-      return await withTimeout(factory(_mpVis, {
-        ...opts,
-        baseOptions: { ...opts.baseOptions, delegate: 'GPU' },
-      }), 14000, 'GPU model');
-    } catch (_) {
-      return await withTimeout(factory(_mpVis, {
-        ...opts,
-        baseOptions: { ...opts.baseOptions, delegate: 'CPU' },
-      }), 20000, 'CPU model');
-    }
-  }
-
   async function loadFaceModel(onStep) {
     if (_faceLM) return;
     if (!_mpMod) {
@@ -107,39 +95,45 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
       _mpVis = await withTimeout(_mpMod.FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`), 15000, 'WASM');
     }
     onStep && onStep('Step 2/2: Loading Face Landmarker…');
-    _faceLM = await createLandmarkerWithFallback(
-      (vis, o) => _mpMod.FaceLandmarker.createFromOptions(vis, o),
-      {
-        baseOptions: {
-          modelAssetPath: `${MODEL_BASE}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`,
-        },
-        outputFaceBlendshapes: true,
-        outputFacialTransformationMatrixes: true,
-        runningMode: 'VIDEO',
-        numFaces: 1,
-      }
-    );
+    // Always use CPU delegate in Electron — GPU delegate fails silently on detectForVideo in Electron
+    _faceLM = await withTimeout(_mpMod.FaceLandmarker.createFromOptions(_mpVis, {
+      baseOptions: {
+        modelAssetPath: `${MODEL_BASE}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`,
+        delegate: 'CPU',
+      },
+      outputFaceBlendshapes: true,
+      outputFacialTransformationMatrixes: true,
+      runningMode: 'VIDEO',
+      numFaces: 1,
+    }), 20000, 'Face model');
+  }
 
-    // Load hand & pose helpers quietly in background
-    (async () => {
+  function scheduleHelperModels() {
+    if (_helpersLoading || (_handLM && _poseLM)) return;
+    clearTimeout(_helpersTimer);
+    // Load Hand & Pose ONLY after calibration finishes so first calibration never freezes on Windows
+    _helpersTimer = setTimeout(async () => {
+      if (!_running || !_mpMod || !_mpVis || _helpersLoading) return;
+      // On slower CPUs where FaceLandmarker already takes >65ms, skip heavy helper models to keep UI buttery smooth
+      if (_avgFaceMs > 65) {
+        console.log('[Backend/Detection] Lightweight CPU mode active — skipping optional hand/pose helpers');
+        return;
+      }
+      _helpersLoading = true;
       try {
-        _handLM = await createLandmarkerWithFallback(
-          (vis, o) => _mpMod.HandLandmarker.createFromOptions(vis, o),
-          {
-            baseOptions: { modelAssetPath: `${MODEL_BASE}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task` },
-            runningMode: 'VIDEO', numHands: 2,
-          }
-        );
-        _poseLM = await createLandmarkerWithFallback(
-          (vis, o) => _mpMod.PoseLandmarker.createFromOptions(vis, o),
-          {
-            baseOptions: { modelAssetPath: `${MODEL_BASE}/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task` },
-            runningMode: 'VIDEO', numPoses: 1,
-          }
-        );
+        _handLM = await _mpMod.HandLandmarker.createFromOptions(_mpVis, {
+          baseOptions: { modelAssetPath: `${MODEL_BASE}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`, delegate: 'CPU' },
+          runningMode: 'VIDEO', numHands: 2,
+        });
+        await new Promise(r => setTimeout(r, 800));
+        if (!_running) return;
+        _poseLM = await _mpMod.PoseLandmarker.createFromOptions(_mpVis, {
+          baseOptions: { modelAssetPath: `${MODEL_BASE}/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task`, delegate: 'CPU' },
+          runningMode: 'VIDEO', numPoses: 1,
+        });
         console.log('[Backend/Detection] Hand & pose helpers ready');
       } catch (_) {}
-    })();
+    }, 6000);
   }
 
   function startWorker() {
@@ -162,7 +156,7 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
 
   async function calibrate({ onStep, onProgress }) {
     if (!_stream) {
-      onStep && onStep('Requesting webcam permission…');
+      onStep && onStep('Requesting local webcam access…');
       // 320x240 gives identical MediaPipe landmark accuracy with 4x less CPU load on Windows
       _stream = await navigator.mediaDevices.getUserMedia({
         video: {
@@ -179,9 +173,17 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
 
     await loadFaceModel(onStep);
     stopWorker();
+    clearTimeout(_helpersTimer);
     _calibrating = true;
     _running = false;
     _busy = false;
+
+    // Warm up TFLite CPU graph once BEFORE the 10s countdown starts so the timer never freezes
+    onStep && onStep('Warming up face model…');
+    await new Promise(r => setTimeout(r, 60));
+    if (videoEl.readyState >= 2) {
+      try { _faceLM.detectForVideo(videoEl, nextTs()); } catch (_) {}
+    }
 
     const samples = { ear: [], blink: [], pitch: [], roll: [] };
     const start = Date.now();
@@ -190,21 +192,28 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
     while (Date.now() - start < totalMs) {
       const elapsed = Date.now() - start;
       onProgress && onProgress(Math.min(1, elapsed / totalMs), Math.max(0, Math.ceil((totalMs - elapsed) / 1000)));
+      // Yield to browser paint before running inference so countdown UI stays smooth on Windows
+      await new Promise(r => requestAnimationFrame(r));
       if (videoEl.readyState >= 2) {
-        const r = _faceLM.detectForVideo(videoEl, nextTs());
-        if (r.faceLandmarks?.[0]) {
-          const lms = r.faceLandmarks[0];
-          samples.ear.push((computeEAR(lms, LEFT_EYE) + computeEAR(lms, RIGHT_EYE)) / 2);
-          const bs = r.faceBlendshapes?.[0]?.categories || [];
-          const bL = bs.find(c => c.categoryName === 'eyeBlinkLeft')?.score ?? 0;
-          const bR = bs.find(c => c.categoryName === 'eyeBlinkRight')?.score ?? 0;
-          samples.blink.push((bL + bR) / 2);
-          const a = computeAngles(lms, r.facialTransformationMatrixes?.[0]);
-          samples.pitch.push(a.pitch);
-          samples.roll.push(a.roll);
-        }
+        const t0 = performance.now();
+        try {
+          const r = _faceLM.detectForVideo(videoEl, nextTs());
+          const dt = performance.now() - t0;
+          _avgFaceMs = 0.25 * dt + 0.75 * _avgFaceMs;
+          if (r.faceLandmarks?.[0]) {
+            const lms = r.faceLandmarks[0];
+            samples.ear.push((computeEAR(lms, LEFT_EYE) + computeEAR(lms, RIGHT_EYE)) / 2);
+            const bs = r.faceBlendshapes?.[0]?.categories || [];
+            const bL = bs.find(c => c.categoryName === 'eyeBlinkLeft')?.score ?? 0;
+            const bR = bs.find(c => c.categoryName === 'eyeBlinkRight')?.score ?? 0;
+            samples.blink.push((bL + bR) / 2);
+            const a = computeAngles(lms, r.facialTransformationMatrixes?.[0]);
+            samples.pitch.push(a.pitch);
+            samples.roll.push(a.roll);
+          }
+        } catch (_) {}
       }
-      await new Promise(r => setTimeout(r, 100));
+      await new Promise(r => setTimeout(r, 130));
     }
 
     const med = arr => {
@@ -227,12 +236,14 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
     _eyesClosedSince = null; _lastEyesClosedAt = 0; _slumpSince = null; _noFaceStillSince = null;
     _calibrating = false;
     _running = true;
-    console.log('[Backend/Detection] Calibrated:', _base);
+    console.log('[Backend/Detection] Calibrated:', _base, 'avgFaceMs:', _avgFaceMs.toFixed(1));
     startWorker();
+    scheduleHelperModels();
   }
 
   function stop() {
     stopWorker();
+    clearTimeout(_helpersTimer);
     _running = false;
     _calibrating = false;
     _busy = false;
@@ -260,10 +271,16 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
       const ts = nextTs(), now = Date.now();
       let fRes = null, hRes = null, pRes = null;
       try {
+        const t0 = performance.now();
         fRes = _faceLM.detectForVideo(videoEl, ts);
-        // Alternate hand & pose helpers on separate frames so Windows CPUs never stutter
-        if (_frameCount % 6 === 0 && _handLM) hRes = _handLM.detectForVideo(videoEl, ts);
-        else if (_frameCount % 6 === 3 && _poseLM) pRes = _poseLM.detectForVideo(videoEl, ts);
+        const faceDt = performance.now() - t0;
+        _avgFaceMs = 0.15 * faceDt + 0.85 * _avgFaceMs;
+
+        // Only run optional hand/pose helpers on alternating frames if CPU has headroom
+        if (_avgFaceMs < 65) {
+          if (_frameCount % 6 === 0 && _handLM) hRes = _handLM.detectForVideo(videoEl, ts);
+          else if (_frameCount % 6 === 3 && _poseLM) pRes = _poseLM.detectForVideo(videoEl, ts);
+        }
       } catch (_) { return; }
 
       const lms = fRes?.faceLandmarks?.[0] || null;
