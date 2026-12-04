@@ -44,7 +44,9 @@ $('roaming-ghost').addEventListener('click', () => {
 });
 
 window.desktopBridge?.onFromMain((msg) => {
-  if (msg.type === 'opacity') {
+  if (msg.type === 'pomo-visibility') {
+    $('pomo-overlay').classList.toggle('hidden-completely', !msg.visible);
+  } else if (msg.type === 'opacity') {
     document.documentElement.style.setProperty('--overlay-opacity', (msg.value / 100).toFixed(2));
   } else if (msg.type === 'pomo-state') {
     $('pomo-time').textContent = msg.time;

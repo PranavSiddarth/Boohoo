@@ -69,7 +69,10 @@
       <div class="setting-group">
         <div class="field-row"><label for="pomo-focus-input">Pomodoro Focus (min)</label><input type="number" id="pomo-focus-input" value="25" min="1" max="120" /></div>
         <div class="field-row"><label for="pomo-break-input">Pomodoro Break (min)</label><input type="number" id="pomo-break-input" value="5" min="1" max="60" /></div>
-        <button class="btn small" id="pomo-save">Apply Pomodoro Times</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn small" style="flex:1;" id="pomo-save">Apply Times</button>
+          <button class="btn small" style="flex:1;" id="btn-toggle-pomo-vis">Overlay: Visible</button>
+        </div>
       </div>
 
       <div class="setting-group">
@@ -86,6 +89,38 @@
           <label><span>Eye Closure Sensitivity</span><span id="val-eye-sens">Normal</span></label>
           <input type="range" id="cfg-eye-sens" min="1" max="3" step="1" value="2" />
         </div>
+      </div>
+    </section>
+
+    <section class="panel ambience-section" aria-label="Focus Ambience">
+      <div class="panel-head">
+        <span class="panel-title">🎧 Focus Ambience (Continuous Background Audio)</span>
+        <span class="status-pill" id="amb-status">Off</span>
+      </div>
+      <div class="ambience-grid">
+        <button class="amb-btn" data-sound="white" id="amb-white">
+          <div class="amb-btn-top"><span>🌫️ White Noise</span><span class="amb-bars"><span></span><span></span><span></span></span></div>
+          <span class="amb-btn-sub">Crisp static mask</span>
+        </button>
+        <button class="amb-btn" data-sound="brown" id="amb-brown">
+          <div class="amb-btn-top"><span>🌑 Brown Noise</span><span class="amb-bars"><span></span><span></span><span></span></span></div>
+          <span class="amb-btn-sub">Deep warm rumble</span>
+        </button>
+        <button class="amb-btn" data-sound="rain" id="amb-rain">
+          <div class="amb-btn-top"><span>🌧️ Raindrops</span><span class="amb-bars"><span></span><span></span><span></span></span></div>
+          <span class="amb-btn-sub">Soft window patter</span>
+        </button>
+        <button class="amb-btn" data-sound="binaural" id="amb-binaural">
+          <div class="amb-btn-top"><span>🧠 40Hz Binaural</span><span class="amb-bars"><span></span><span></span><span></span></span></div>
+          <span class="amb-btn-sub">Gamma focus beat</span>
+        </button>
+      </div>
+      <div class="amb-controls-row">
+        <div class="slider-field">
+          <label><span>Ambience Volume</span><span id="val-amb-vol">45%</span></label>
+          <input type="range" id="cfg-amb-vol" min="0" max="100" step="5" value="45" />
+        </div>
+        <button class="btn small" id="btn-amb-stop">Stop Audio</button>
       </div>
     </section>
   </main>

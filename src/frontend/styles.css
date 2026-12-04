@@ -125,3 +125,84 @@ html, body {
   padding: 9px 16px; border-radius: 10px; font-size: 0.8rem; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── Focus Ambience (4 Continuous Study Sounds, Mist & Charcoal) ── */
+.ambience-section {
+  grid-column: 1 / -1;
+}
+.ambience-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+@media (max-width: 680px) {
+  .ambience-grid { grid-template-columns: repeat(2, 1fr); }
+}
+.amb-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--charcoal-900);
+  border: 1px solid rgba(184, 196, 204, 0.16);
+  color: var(--mist-200);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.18s, border-color 0.18s, transform 0.12s, box-shadow 0.2s;
+}
+.amb-btn:hover {
+  background: var(--charcoal-700);
+  border-color: rgba(212, 221, 227, 0.36);
+  transform: translateY(-1px);
+}
+.amb-btn.playing {
+  background: linear-gradient(145deg, #373c4a, #252834);
+  border-color: var(--mist-200);
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(184, 196, 204, 0.22);
+}
+.amb-btn-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.amb-btn-sub {
+  font-size: 0.7rem;
+  color: var(--mist-400);
+}
+.amb-btn.playing .amb-btn-sub {
+  color: var(--mist-200);
+}
+.amb-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  opacity: 0;
+}
+.amb-btn.playing .amb-bars { opacity: 1; }
+.amb-bars span {
+  width: 2.5px;
+  background: var(--mist-100);
+  border-radius: 2px;
+  animation: eq-bounce 0.85s ease-in-out infinite alternate;
+}
+.amb-bars span:nth-child(1) { height: 5px; animation-delay: 0s; }
+.amb-bars span:nth-child(2) { height: 11px; animation-delay: 0.2s; }
+.amb-bars span:nth-child(3) { height: 7px; animation-delay: 0.4s; }
+@keyframes eq-bounce {
+  from { height: 3px; }
+  to { height: 12px; }
+}
+.amb-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 2px;
+}
+.amb-controls-row .slider-field { flex: 1; }

@@ -128,3 +128,5 @@ html, body {
   content: ''; position: absolute; left: -6px; bottom: -14px; width: 4px; height: 24px;
   background: #475569; border-radius: 2px; transform: rotate(12deg);
 }
+
+.pomo-overlay.hidden-completely { display: none !important; }
