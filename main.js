@@ -29,7 +29,7 @@ function createOverlayWindow() {
   });
 
   overlayWindow.setAlwaysOnTop(true, 'screen-saver');
-  overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  overlayWindow.setVisibleOnAllWorkspaces(true);
   overlayWindow.setIgnoreMouseEvents(true, { forward: true });
   overlayWindow.loadFile(path.join(__dirname, 'src', 'frontend', 'overlay.html'));
 }
@@ -37,7 +37,7 @@ function createOverlayWindow() {
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 900,
-    height: 650,
+    height: 760,
     minWidth: 720,
     minHeight: 540,
     backgroundColor: '#14151a',
@@ -66,9 +66,19 @@ function createTray() {
   const icon = nativeImage.createFromPath(iconPath).resize({ width: 18, height: 18 });
   tray = new Tray(icon);
   tray.setToolTip('Boohoo (Running in Background)');
+  let pomoVisible = true;
   const menu = Menu.buildFromTemplate([
     { label: 'Open App & Detection View', click: () => { mainWindow.show(); mainWindow.focus(); } },
     { label: 'Hide App to Background', click: () => mainWindow.hide() },
+    { label: 'Toggle Pomodoro Overlay', click: () => {
+      pomoVisible = !pomoVisible;
+      if (overlayWindow && !overlayWindow.isDestroyed()) {
+        overlayWindow.webContents.send('from-main', { type: 'pomo-visibility', visible: pomoVisible });
+      }
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('from-overlay', { type: 'pomo-visibility-sync', visible: pomoVisible });
+      }
+    }},
     { type: 'separator' },
     { label: 'Quit Boohoo', click: () => { isQuitting = true; app.quit(); } },
   ]);
@@ -80,9 +90,21 @@ function createTray() {
 }
 
 app.whenReady().then(() => {
+  if (process.platform === 'darwin' && app.dock) {
+    const dockIcon = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png'));
+    app.dock.setIcon(dockIcon);
+    app.dock.show();
+  }
   createOverlayWindow();
   createMainWindow();
   createTray();
+
+  app.on('activate', () => {
+    if (mainWindow) {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
 
   ipcMain.on('hide-main-window', () => mainWindow && mainWindow.hide());
   ipcMain.on('show-main-window', () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); } });
