@@ -19,19 +19,28 @@ function showToast(msg) {
   _toastT = setTimeout(() => el.classList.remove('show'), 2500);
 }
 
-// ── 1. REAL HUMAN VOICEOVER & ALERT AUDIO ENGINE ──
+// ── 1. REAL HUMAN VOICEOVER & ALERT AUDIO ENGINE (ZERO-LATENCY WEB AUDIO) ──
 const Sound = (() => {
   let ctx = null, master = null, alertBus = null, muted = false, vol = 0.75;
   let drowsyTimer = null, asleepTimer = null, voiceDelayTimer = null;
-  let activeVoice = null;
+  let activeVoiceNode = null, activeFallbackClip = null;
+  let alertSessionId = 0;
+  let buffersLoaded = false;
 
-  const CLIPS = {
-    drowsy1: new Audio('assets/audio/voice_drowsy_1.mp3'),
-    drowsy2: new Audio('assets/audio/voice_drowsy_2.mp3'),
-    asleep:  new Audio('assets/audio/voice_asleep.mp3'),
-    hydrate: new Audio('assets/audio/voice_hydrate.mp3'),
+  const CLIP_URLS = {
+    drowsy1: 'assets/audio/voice_drowsy_1.mp3',
+    drowsy2: 'assets/audio/voice_drowsy_2.mp3',
+    asleep:  'assets/audio/voice_asleep.mp3',
+    hydrate: 'assets/audio/voice_hydrate.mp3',
   };
-  Object.values(CLIPS).forEach(a => { a.preload = 'auto'; });
+
+  const decodedBuffers = {};
+  const fallbackClips = {};
+  Object.entries(CLIP_URLS).forEach(([k, url]) => {
+    const a = new Audio(url);
+    a.preload = 'auto';
+    fallbackClips[k] = a;
+  });
 
   function ensure() {
     if (!ctx) {
@@ -45,7 +54,21 @@ const Sound = (() => {
       alertBus.connect(master);
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (!buffersLoaded) preloadBuffers();
     return ctx;
+  }
+
+  async function preloadBuffers() {
+    if (buffersLoaded || !ctx) return;
+    buffersLoaded = true;
+    await Promise.all(Object.entries(CLIP_URLS).map(async ([key, url]) => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const arr = await res.arrayBuffer();
+        decodedBuffers[key] = await ctx.decodeAudioData(arr);
+      } catch (_) {}
+    }));
   }
 
   function resetAlertBus() {
@@ -76,37 +99,61 @@ const Sound = (() => {
     } catch (_) {}
   }
 
-  function stopAllClipsOnly() {
-    Object.values(CLIPS).forEach(clip => {
+  function stopAllVoiceNodes() {
+    if (activeVoiceNode) {
+      try { activeVoiceNode.stop(); activeVoiceNode.disconnect(); } catch (_) {}
+      activeVoiceNode = null;
+    }
+    Object.values(fallbackClips).forEach(clip => {
       try { clip.pause(); clip.currentTime = 0; } catch (_) {}
     });
-    activeVoice = null;
+    activeFallbackClip = null;
   }
 
-  function playClip(key) {
-    if (muted) return;
+  function playClip(key, session) {
+    if (muted || session !== alertSessionId) return;
     try {
-      stopAllClipsOnly();
-      const clip = CLIPS[key];
+      const ac = ensure();
+      stopAllVoiceNodes();
+
+      // Primary path: pre-decoded Web Audio AudioBuffer (0ms latency, zero Windows glitches)
+      const buf = decodedBuffers[key];
+      if (buf && alertBus) {
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        const g = ac.createGain();
+        g.gain.value = 1.0;
+        src.connect(g);
+        g.connect(alertBus);
+        activeVoiceNode = src;
+        src.onended = () => { if (activeVoiceNode === src) activeVoiceNode = null; };
+        src.start(ac.currentTime);
+        return;
+      }
+
+      // Fallback path if buffer is still decoding
+      const clip = fallbackClips[key];
       if (!clip) return;
       clip.volume = Math.min(1, vol);
       clip.currentTime = 0;
-      activeVoice = clip;
+      activeFallbackClip = clip;
       clip.play().catch(() => {});
     } catch (_) {}
   }
 
-  function scheduleClip(key, delayMs) {
+  function scheduleClip(key, delayMs, session) {
     if (voiceDelayTimer) { clearTimeout(voiceDelayTimer); voiceDelayTimer = null; }
     voiceDelayTimer = setTimeout(() => {
       voiceDelayTimer = null;
-      playClip(key);
+      if (session !== alertSessionId) return;
+      playClip(key, session);
     }, delayMs);
   }
 
   function stopVoice() {
+    alertSessionId++;
     if (voiceDelayTimer) { clearTimeout(voiceDelayTimer); voiceDelayTimer = null; }
-    stopAllClipsOnly();
+    stopAllVoiceNodes();
     silenceAlertBus();
   }
 
@@ -116,20 +163,24 @@ const Sound = (() => {
   }
 
   function playHydrationAlert() {
+    const session = ++alertSessionId;
+    resetAlertBus();
     playChime();
-    scheduleClip('hydrate', 280);
+    scheduleClip('hydrate', 240, session);
   }
 
   function playDrowsyAlert() {
     stopDrowsyAlert();
+    const session = ++alertSessionId;
     resetAlertBus();
     const keys = ['drowsy1', 'drowsy2'];
     let i = 0;
     const pulse = () => {
+      if (session !== alertSessionId) return;
       resetAlertBus();
-      playTone(784, 0, 0.16, 'triangle', 0.24);
-      playTone(1046.5, 0.16, 0.24, 'triangle', 0.28);
-      scheduleClip(keys[i++ % keys.length], 260);
+      playTone(784, 0, 0.14, 'triangle', 0.24);
+      playTone(1046.5, 0.14, 0.20, 'triangle', 0.28);
+      scheduleClip(keys[i++ % keys.length], 200, session);
     };
     pulse();
     drowsyTimer = setInterval(pulse, 6200);
@@ -176,7 +227,7 @@ const Sound = (() => {
       nSrc.connect(nFilter); nFilter.connect(nGain); nGain.connect(alertBus);
       nSrc.start(now);
 
-      // 3. Cinematic horror violin/brass screech cluster (dissonant tritone + minor 2nd)
+      // 3. Cinematic horror violin/brass screech cluster
       const freqs = isInitial ? [587.3, 622.25, 830.6, 880.0, 1244.5] : [587.3, 622.25, 880.0];
       const screechDur = isInitial ? 1.65 : 0.75;
       freqs.forEach((f, idx) => {
@@ -206,14 +257,14 @@ const Sound = (() => {
   function playAsleepAlert() {
     stopDrowsyAlert();
     stopAsleepAlert();
+    const session = ++alertSessionId;
     resetAlertBus();
-    // Initial full jumpscare sting + human eerie voiceover
     playSpookyImpact(true);
-    scheduleClip('asleep', 450);
-    // Repeat urgent sting + voiceover while roaming ghost is active
+    scheduleClip('asleep', 350, session);
     asleepTimer = setInterval(() => {
+      if (session !== alertSessionId) return;
       playSpookyImpact(false);
-      scheduleClip('asleep', 350);
+      scheduleClip('asleep', 280, session);
     }, 5600);
   }
 
@@ -227,7 +278,7 @@ const Sound = (() => {
     setVolume(v) {
       vol = Math.max(0, Math.min(1, v));
       if (master && !muted) master.gain.setTargetAtTime(vol, ctx.currentTime, 0.04);
-      if (activeVoice) activeVoice.volume = muted ? 0 : vol;
+      if (activeFallbackClip) activeFallbackClip.volume = muted ? 0 : vol;
     },
     setMuted(m) {
       muted = !!m;
@@ -295,7 +346,6 @@ const Ambience = (() => {
           b6 = w * 0.115926;
         }
       }
-      // Smooth 50ms crossfade at loop seam for zero clicks
       const fade = Math.floor(ac.sampleRate * 0.05);
       for (let i = 0; i < fade; i++) {
         const k = i / fade;
@@ -315,7 +365,6 @@ const Ambience = (() => {
         pan.connect(ambGain);
       }
 
-      // 1. Crisp micro-splash surface impact tick (makes raindrops unmistakably distinct)
       const tickLen = Math.floor(ac.sampleRate * (bigDrop ? 0.018 : 0.011));
       const tickBuf = ac.createBuffer(1, tickLen, ac.sampleRate);
       const tickData = tickBuf.getChannelData(0);
@@ -334,7 +383,6 @@ const Ambience = (() => {
       tickSrc.connect(tickFilt); tickFilt.connect(tickG); tickG.connect(dest);
       tickSrc.start(now);
 
-      // 2. Clear water-droplet resonant bubble chirp
       const osc = ac.createOscillator();
       const g = ac.createGain();
       const baseF = bigDrop ? (680 + Math.random() * 820) : (1150 + Math.random() * 1650);
@@ -391,7 +439,6 @@ const Ambience = (() => {
         if (Math.random() < 0.52) setTimeout(() => playRaindropPlink(ac, Math.random() < 0.25), 35 + Math.random() * 55);
       }, 115);
     } else if (track === 'binaural') {
-      // Exact 40 Hz gamma binaural beat: 200 Hz Left Ear, 240 Hz Right Ear
       const merger = ac.createChannelMerger(2);
       const oscL = ac.createOscillator(), oscR = ac.createOscillator();
       const gL = ac.createGain(), gR = ac.createGain();
@@ -458,6 +505,14 @@ const backend = initStudyBackend({
     Sound.playHydrationAlert();
     window.desktopBridge?.sendToOverlay({ type: 'hydration' });
   },
+});
+
+// Ensure webcam and audio stop immediately when quitting (Alt+F4 / Cmd+Q)
+window.addEventListener('beforeunload', () => {
+  Sound.stopDrowsyAlert();
+  Sound.stopAsleepAlert();
+  Ambience.stop();
+  backend.stop();
 });
 
 let _pomoVisible = true;

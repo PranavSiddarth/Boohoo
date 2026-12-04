@@ -13,7 +13,7 @@ const LEFT_EYE  = [33, 160, 158, 133, 153, 144];
 const RIGHT_EYE = [362, 385, 387, 263, 373, 380];
 
 export const CONFIG = {
-  fps: 12,
+  fps: 10,
   calibrationSeconds: 10,
   drowsyWindowSec: 60,
   drowsyWarmupSec: 10,
@@ -65,7 +65,7 @@ function withTimeout(p, ms, label) {
 
 export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onStateChange }) {
   let _mpMod = null, _mpVis = null, _faceLM = null, _handLM = null, _poseLM = null;
-  let _stream = null, _worker = null, _running = false, _calibrating = false;
+  let _stream = null, _worker = null, _running = false, _calibrating = false, _busy = false;
   let _frameCount = 0, _lastTs = 0, _fpsCount = 0, _fpsCheck = performance.now(), _fps = 0;
 
   let _base = null, _emaEar = null, _emaBlink = null, _emaPitch = null, _emaRoll = null;
@@ -83,6 +83,20 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
     return _lastTs;
   }
 
+  async function createLandmarkerWithFallback(factory, opts) {
+    try {
+      return await withTimeout(factory(_mpVis, {
+        ...opts,
+        baseOptions: { ...opts.baseOptions, delegate: 'GPU' },
+      }), 14000, 'GPU model');
+    } catch (_) {
+      return await withTimeout(factory(_mpVis, {
+        ...opts,
+        baseOptions: { ...opts.baseOptions, delegate: 'CPU' },
+      }), 20000, 'CPU model');
+    }
+  }
+
   async function loadFaceModel(onStep) {
     if (_faceLM) return;
     if (!_mpMod) {
@@ -93,28 +107,36 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
       _mpVis = await withTimeout(_mpMod.FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`), 15000, 'WASM');
     }
     onStep && onStep('Step 2/2: Loading Face Landmarker…');
-    _faceLM = await withTimeout(_mpMod.FaceLandmarker.createFromOptions(_mpVis, {
-      baseOptions: {
-        modelAssetPath: `${MODEL_BASE}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`,
-        delegate: 'CPU',
-      },
-      outputFaceBlendshapes: true,
-      outputFacialTransformationMatrixes: true,
-      runningMode: 'VIDEO',
-      numFaces: 1,
-    }), 20000, 'Face model');
+    _faceLM = await createLandmarkerWithFallback(
+      (vis, o) => _mpMod.FaceLandmarker.createFromOptions(vis, o),
+      {
+        baseOptions: {
+          modelAssetPath: `${MODEL_BASE}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`,
+        },
+        outputFaceBlendshapes: true,
+        outputFacialTransformationMatrixes: true,
+        runningMode: 'VIDEO',
+        numFaces: 1,
+      }
+    );
 
     // Load hand & pose helpers quietly in background
     (async () => {
       try {
-        _handLM = await _mpMod.HandLandmarker.createFromOptions(_mpVis, {
-          baseOptions: { modelAssetPath: `${MODEL_BASE}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`, delegate: 'CPU' },
-          runningMode: 'VIDEO', numHands: 2,
-        });
-        _poseLM = await _mpMod.PoseLandmarker.createFromOptions(_mpVis, {
-          baseOptions: { modelAssetPath: `${MODEL_BASE}/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task`, delegate: 'CPU' },
-          runningMode: 'VIDEO', numPoses: 1,
-        });
+        _handLM = await createLandmarkerWithFallback(
+          (vis, o) => _mpMod.HandLandmarker.createFromOptions(vis, o),
+          {
+            baseOptions: { modelAssetPath: `${MODEL_BASE}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task` },
+            runningMode: 'VIDEO', numHands: 2,
+          }
+        );
+        _poseLM = await createLandmarkerWithFallback(
+          (vis, o) => _mpMod.PoseLandmarker.createFromOptions(vis, o),
+          {
+            baseOptions: { modelAssetPath: `${MODEL_BASE}/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task` },
+            runningMode: 'VIDEO', numPoses: 1,
+          }
+        );
         console.log('[Backend/Detection] Hand & pose helpers ready');
       } catch (_) {}
     })();
@@ -141,8 +163,14 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
   async function calibrate({ onStep, onProgress }) {
     if (!_stream) {
       onStep && onStep('Requesting webcam permission…');
+      // 320x240 gives identical MediaPipe landmark accuracy with 4x less CPU load on Windows
       _stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+        video: {
+          width: { ideal: 320 },
+          height: { ideal: 240 },
+          frameRate: { ideal: 15, max: 20 },
+          facingMode: 'user',
+        },
         audio: false,
       });
       videoEl.srcObject = _stream;
@@ -153,6 +181,7 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
     stopWorker();
     _calibrating = true;
     _running = false;
+    _busy = false;
 
     const samples = { ear: [], blink: [], pitch: [], roll: [] };
     const start = Date.now();
@@ -175,7 +204,7 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
           samples.roll.push(a.roll);
         }
       }
-      await new Promise(r => setTimeout(r, 90));
+      await new Promise(r => setTimeout(r, 100));
     }
 
     const med = arr => {
@@ -206,6 +235,7 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
     stopWorker();
     _running = false;
     _calibrating = false;
+    _busy = false;
     if (_stream) { _stream.getTracks().forEach(t => t.stop()); _stream = null; }
     videoEl.pause();
     videoEl.srcObject = null;
@@ -219,224 +249,221 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
   }
 
   function processFrame() {
-    if (!_running || _calibrating || !_faceLM || videoEl.readyState < 2) return;
+    if (_busy || !_running || _calibrating || !_faceLM || videoEl.readyState < 2) return;
+    _busy = true;
 
-    _frameCount++; _fpsCount++;
-    const pNow = performance.now();
-    if (pNow - _fpsCheck >= 1000) { _fps = _fpsCount; _fpsCount = 0; _fpsCheck = pNow; }
-
-    const ts = nextTs(), now = Date.now();
-    let fRes = null, hRes = null, pRes = null;
     try {
-      fRes = _faceLM.detectForVideo(videoEl, ts);
-      if (_frameCount % 3 === 0) {
-        if (_handLM) hRes = _handLM.detectForVideo(videoEl, ts);
-        if (_poseLM) pRes = _poseLM.detectForVideo(videoEl, ts);
-      }
-    } catch (_) { return; }
+      _frameCount++; _fpsCount++;
+      const pNow = performance.now();
+      if (pNow - _fpsCheck >= 1000) { _fps = _fpsCount; _fpsCount = 0; _fpsCheck = pNow; }
 
-    const lms = fRes?.faceLandmarks?.[0] || null;
-    const hasFace = !!lms;
-    let hasBody = false;
+      const ts = nextTs(), now = Date.now();
+      let fRes = null, hRes = null, pRes = null;
+      try {
+        fRes = _faceLM.detectForVideo(videoEl, ts);
+        // Alternate hand & pose helpers on separate frames so Windows CPUs never stutter
+        if (_frameCount % 6 === 0 && _handLM) hRes = _handLM.detectForVideo(videoEl, ts);
+        else if (_frameCount % 6 === 3 && _poseLM) pRes = _poseLM.detectForVideo(videoEl, ts);
+      } catch (_) { return; }
 
-    if (hRes) {
-      const cur = hRes.landmarks?.[0];
-      if (cur && _prevHand && cur.length === _prevHand.length) {
-        let m = 0; for (let i = 0; i < cur.length; i++) m += dist2D(cur[i], _prevHand[i]);
-        if (m / cur.length > 0.012) _lastHandActiveAt = now;
-      }
-      _prevHand = cur || null;
-    }
-    if (pRes) {
-      hasBody = (pRes.landmarks?.length || 0) > 0;
-      const sh = pRes.landmarks?.[0]?.[11];
-      if (sh && _prevPose && dist2D(sh, _prevPose) > 0.01) _lastBodyMoveAt = now;
-      _prevPose = sh || null;
-    }
+      const lms = fRes?.faceLandmarks?.[0] || null;
+      const hasFace = !!lms;
+      let hasBody = false;
 
-    const handsMoving = (now - _lastHandActiveAt) < 2500;
-    const bodyMoving = (now - _lastBodyMoveAt) < 3000;
-
-    let eyesClosed = false, faceMotion = 0, lookingDown = false;
-    if (hasFace) {
-      const ear = (computeEAR(lms, LEFT_EYE) + computeEAR(lms, RIGHT_EYE)) / 2;
-      const bs = fRes.faceBlendshapes?.[0]?.categories || [];
-      const b = ((bs.find(c => c.categoryName === 'eyeBlinkLeft')?.score ?? 0) + (bs.find(c => c.categoryName === 'eyeBlinkRight')?.score ?? 0)) / 2;
-      const lookDown = ((bs.find(c => c.categoryName === 'eyeLookDownLeft')?.score ?? 0) + (bs.find(c => c.categoryName === 'eyeLookDownRight')?.score ?? 0)) / 2;
-      const ang = computeAngles(lms, fRes.facialTransformationMatrixes?.[0]);
-
-      _emaEar = 0.42 * ear + 0.58 * _emaEar;
-      _emaBlink = 0.42 * b + 0.58 * _emaBlink;
-      _emaPitch = 0.30 * ang.pitch + 0.70 * _emaPitch;
-      _emaRoll = 0.30 * ang.roll + 0.70 * _emaRoll;
-
-      const pitchDeltaNow = Math.abs(_emaPitch - _base.pitch);
-      lookingDown = lookDown > 0.40 || (pitchDeltaNow > 12 && pitchDeltaNow < 34);
-
-      // Spectacles-resilient calibrated closure check:
-      // Works even when glasses frames/glare dampen either EAR or eyeBlink blendshape.
-      const earRatio = _emaEar / Math.max(0.14, _base.ear);
-      const blinkRise = _emaBlink - _base.blink;
-      const earClosed = earRatio < CONFIG.eyeSensMultiplier;
-      const earVeryClosed = earRatio < (CONFIG.eyeSensMultiplier - 0.10);
-      const blinkClosed = _emaBlink > Math.max(0.46, _base.blink + 0.28);
-      const blinkVeryStrong = _emaBlink > Math.max(0.62, _base.blink + 0.42);
-
-      if (lookingDown && !blinkVeryStrong) {
-        // When looking down at keyboard/notebook, require strong agreement to prevent false alarms
-        eyesClosed = (earClosed && _emaBlink > Math.max(0.56, _base.blink + 0.36)) || (_emaBlink > 0.72 && earRatio < 0.78);
-      } else {
-        eyesClosed =
-          (blinkClosed && earRatio < Math.min(0.84, CONFIG.eyeSensMultiplier + 0.14)) ||
-          (earClosed && blinkRise > 0.16) ||
-          earVeryClosed ||
-          (blinkVeryStrong && earRatio < 0.88);
-      }
-
-      const nose = lms[1], iod = Math.max(0.02, dist2D(lms[33], lms[263]));
-      if (_prevFace) faceMotion = dist2D(nose, _prevFace) / iod;
-      _prevFace = { x: nose.x, y: nose.y };
-    } else { _prevFace = null; }
-
-    let exception = '';
-    let status = 'Monitoring';
-    let asleepSec = 0;
-
-    if (isBreakActive && isBreakActive()) {
-      status = 'On Break';
-      exception = 'Break active — guard paused';
-      _eyesClosedSince = null; _lastEyesClosedAt = 0;
-    } else {
-      const absent = _poseLM ? (!hasFace && !hasBody) : !hasFace;
-      if (absent) {
-        if (!_awayStart) _awayStart = now;
-        if ((now - _awayStart) / 1000 >= CONFIG.awayIgnoreSec) {
-          _isAway = true; status = 'User Away'; exception = 'User away — paused';
+      if (hRes) {
+        const cur = hRes.landmarks?.[0];
+        if (cur && _prevHand && cur.length === _prevHand.length) {
+          let m = 0; for (let i = 0; i < cur.length; i++) m += dist2D(cur[i], _prevHand[i]);
+          if (m / cur.length > 0.012) _lastHandActiveAt = now;
         }
+        _prevHand = cur || null;
+      }
+      if (pRes) {
+        hasBody = (pRes.landmarks?.length || 0) > 0;
+        const sh = pRes.landmarks?.[0]?.[11];
+        if (sh && _prevPose && dist2D(sh, _prevPose) > 0.01) _lastBodyMoveAt = now;
+        _prevPose = sh || null;
+      }
+
+      const handsMoving = (now - _lastHandActiveAt) < 2500;
+      const bodyMoving = (now - _lastBodyMoveAt) < 3000;
+
+      let eyesClosed = false, faceMotion = 0, lookingDown = false;
+      if (hasFace) {
+        const ear = (computeEAR(lms, LEFT_EYE) + computeEAR(lms, RIGHT_EYE)) / 2;
+        const bs = fRes.faceBlendshapes?.[0]?.categories || [];
+        const b = ((bs.find(c => c.categoryName === 'eyeBlinkLeft')?.score ?? 0) + (bs.find(c => c.categoryName === 'eyeBlinkRight')?.score ?? 0)) / 2;
+        const lookDown = ((bs.find(c => c.categoryName === 'eyeLookDownLeft')?.score ?? 0) + (bs.find(c => c.categoryName === 'eyeLookDownRight')?.score ?? 0)) / 2;
+        const ang = computeAngles(lms, fRes.facialTransformationMatrixes?.[0]);
+
+        _emaEar = 0.42 * ear + 0.58 * _emaEar;
+        _emaBlink = 0.42 * b + 0.58 * _emaBlink;
+        _emaPitch = 0.30 * ang.pitch + 0.70 * _emaPitch;
+        _emaRoll = 0.30 * ang.roll + 0.70 * _emaRoll;
+
+        const pitchDeltaNow = Math.abs(_emaPitch - _base.pitch);
+        lookingDown = lookDown > 0.40 || (pitchDeltaNow > 12 && pitchDeltaNow < 34);
+
+        const earRatio = _emaEar / Math.max(0.14, _base.ear);
+        const blinkRise = _emaBlink - _base.blink;
+        const earClosed = earRatio < CONFIG.eyeSensMultiplier;
+        const earVeryClosed = earRatio < (CONFIG.eyeSensMultiplier - 0.10);
+        const blinkClosed = _emaBlink > Math.max(0.46, _base.blink + 0.28);
+        const blinkVeryStrong = _emaBlink > Math.max(0.62, _base.blink + 0.42);
+
+        if (lookingDown && !blinkVeryStrong) {
+          eyesClosed = (earClosed && _emaBlink > Math.max(0.56, _base.blink + 0.36)) || (_emaBlink > 0.72 && earRatio < 0.78);
+        } else {
+          eyesClosed =
+            (blinkClosed && earRatio < Math.min(0.84, CONFIG.eyeSensMultiplier + 0.14)) ||
+            (earClosed && blinkRise > 0.16) ||
+            earVeryClosed ||
+            (blinkVeryStrong && earRatio < 0.88);
+        }
+
+        const nose = lms[1], iod = Math.max(0.02, dist2D(lms[33], lms[263]));
+        if (_prevFace) faceMotion = dist2D(nose, _prevFace) / iod;
+        _prevFace = { x: nose.x, y: nose.y };
+      } else { _prevFace = null; }
+
+      let exception = '';
+      let status = 'Monitoring';
+      let asleepSec = 0;
+
+      if (isBreakActive && isBreakActive()) {
+        status = 'On Break';
+        exception = 'Break active — guard paused';
         _eyesClosedSince = null; _lastEyesClosedAt = 0;
-      } else if (_isAway) {
-        _awayStart = null;
-        if (!_returnedAt) _returnedAt = now;
-        if ((now - _returnedAt) / 1000 < CONFIG.awaySettleSec) {
-          status = 'Settling'; exception = 'Settling after return…';
-        } else {
-          _isAway = false; _returnedAt = null;
-        }
       } else {
-        _awayStart = null;
-        const pitchDelta = Math.abs(_emaPitch - _base.pitch);
-
-        if (hasFace && !eyesClosed && ((pitchDelta > 10 && handsMoving) || (lookingDown && faceMotion > 0.004))) {
-          status = 'Working'; exception = 'Typing / writing in notebook — suppressed';
-          if (!_lastEyesClosedAt || (now - _lastEyesClosedAt) / 1000 > CONFIG.asleepFlickerGraceSec) {
-            _eyesClosedSince = null;
+        const absent = _poseLM ? (!hasFace && !hasBody) : !hasFace;
+        if (absent) {
+          if (!_awayStart) _awayStart = now;
+          if ((now - _awayStart) / 1000 >= CONFIG.awayIgnoreSec) {
+            _isAway = true; status = 'User Away'; exception = 'User away — paused';
           }
-        } else if (now < _cooldownUntil) {
-          status = 'Monitoring';
-          _eyesClosedSince = null; _lastEyesClosedAt = 0; _slumpSince = null; _noFaceStillSince = null;
-        } else if (_asleepLocked) {
-          status = 'ASLEEP';
-          const upright = hasFace && Math.abs(_emaPitch - _base.pitch) < 22 && Math.abs(_emaRoll - _base.roll) < 22;
-          if (hasFace && !eyesClosed && upright) {
-            if (!_awakeSince) _awakeSince = now;
-            if ((now - _awakeSince) / 1000 >= CONFIG.awakeConfirmSec) {
-              _asleepLocked = false; _drowsyArmed = true; _awakeSince = null;
-              _frames = []; _slowBlinks = []; _nodTimes = [];
-              _eyesClosedSince = null; _lastEyesClosedAt = 0; _slumpSince = null; _noFaceStillSince = null;
-              status = 'Monitoring';
-              console.log('[Backend/Detection] User awake confirmed — re-armed');
-            }
-          } else { _awakeSince = null; }
+          _eyesClosedSince = null; _lastEyesClosedAt = 0;
+        } else if (_isAway) {
+          _awayStart = null;
+          if (!_returnedAt) _returnedAt = now;
+          if ((now - _returnedAt) / 1000 < CONFIG.awaySettleSec) {
+            status = 'Settling'; exception = 'Settling after return…';
+          } else {
+            _isAway = false; _returnedAt = null;
+          }
         } else {
-          _frames.push({ ts: now, eyesClosed });
-          const cutoff = now - CONFIG.drowsyWindowSec * 1000;
-          while (_frames.length && _frames[0].ts < cutoff) _frames.shift();
+          _awayStart = null;
+          const pitchDelta = Math.abs(_emaPitch - _base.pitch);
 
-          if (hasFace) {
-            if (eyesClosed) { if (!_blinkStart) _blinkStart = now; }
-            else if (_blinkStart) {
-              const d = (now - _blinkStart) / 1000;
-              if (d >= CONFIG.slowBlinkMinSec && d <= CONFIG.slowBlinkMaxSec) _slowBlinks.push(now);
-              _blinkStart = null;
+          if (hasFace && !eyesClosed && ((pitchDelta > 10 && handsMoving) || (lookingDown && faceMotion > 0.004))) {
+            status = 'Working'; exception = 'Typing / writing in notebook — suppressed';
+            if (!_lastEyesClosedAt || (now - _lastEyesClosedAt) / 1000 > CONFIG.asleepFlickerGraceSec) {
+              _eyesClosedSince = null;
             }
-            _slowBlinks = _slowBlinks.filter(t => now - t < 30000);
-            // Count drowsy head nod when eyes are also closing (ignores normal keyboard glances)
-            if (!_nodDipped && pitchDelta > CONFIG.nodDipDeg && (_emaBlink > 0.44 || eyesClosed)) _nodDipped = true;
-            else if (_nodDipped && pitchDelta < CONFIG.nodDipDeg * 0.5) { _nodDipped = false; _nodTimes.push(now); }
-            _nodTimes = _nodTimes.filter(t => now - t < CONFIG.drowsyWindowSec * 1000);
-          }
-
-          // Flicker-tolerant closed-eyes streak timer (prevents 1-frame glasses/glare glitches from resetting long asleep delays)
-          if (hasFace && eyesClosed) {
-            if (!_eyesClosedSince) _eyesClosedSince = now;
-            _lastEyesClosedAt = now;
-            asleepSec = (now - _eyesClosedSince) / 1000;
-          } else if (_eyesClosedSince && (now - _lastEyesClosedAt) / 1000 <= CONFIG.asleepFlickerGraceSec) {
-            asleepSec = (now - _eyesClosedSince) / 1000;
-          } else {
-            _eyesClosedSince = null;
-            asleepSec = 0;
-          }
-
-          const span = _frames.length > 1 ? (_frames[_frames.length - 1].ts - _frames[0].ts) / 1000 : 0;
-          const perclos = _frames.length ? _frames.filter(f => f.eyesClosed).length / _frames.length : 0;
-          const earlyDrowsySec = Math.max(2.5, Math.min(4.0, CONFIG.asleepEyesClosedSec * 0.45));
-
-          if (_drowsyArmed) {
-            const sustainedDrowsy = span >= CONFIG.drowsyWarmupSec && (
-              perclos >= CONFIG.drowsyPerclosThreshold ||
-              _slowBlinks.length >= CONFIG.slowBlinkCount30s ||
-              _nodTimes.length >= CONFIG.nodCount60s
-            );
-            const earlyCloseWarning = asleepSec >= earlyDrowsySec && asleepSec < CONFIG.asleepEyesClosedSec;
-
-            if (sustainedDrowsy || earlyCloseWarning) {
-              _drowsyArmed = false; _drowsyNormalSince = null; status = 'DROWSY';
-              console.log('[Backend/Detection] State -> DROWSY');
-              onStateChange && onStateChange('DROWSY');
-            }
-          } else {
-            // Re-arm once user stays mostly alert (<15% closed) for 15s
-            if (hasFace && !eyesClosed && perclos < 0.15) {
-              if (!_drowsyNormalSince) _drowsyNormalSince = now;
-              if ((now - _drowsyNormalSince) / 1000 >= 15) {
-                _drowsyArmed = true; _drowsyNormalSince = null;
-                console.log('[Backend/Detection] DROWSY re-armed automatically');
+          } else if (now < _cooldownUntil) {
+            status = 'Monitoring';
+            _eyesClosedSince = null; _lastEyesClosedAt = 0; _slumpSince = null; _noFaceStillSince = null;
+          } else if (_asleepLocked) {
+            status = 'ASLEEP';
+            const upright = hasFace && Math.abs(_emaPitch - _base.pitch) < 22 && Math.abs(_emaRoll - _base.roll) < 22;
+            if (hasFace && !eyesClosed && upright) {
+              if (!_awakeSince) _awakeSince = now;
+              if ((now - _awakeSince) / 1000 >= CONFIG.awakeConfirmSec) {
+                _asleepLocked = false; _drowsyArmed = true; _awakeSince = null;
+                _frames = []; _slowBlinks = []; _nodTimes = [];
+                _eyesClosedSince = null; _lastEyesClosedAt = 0; _slumpSince = null; _noFaceStillSince = null;
+                status = 'Monitoring';
+                console.log('[Backend/Detection] User awake confirmed — re-armed');
               }
-            } else { _drowsyNormalSince = null; }
+            } else { _awakeSince = null; }
+          } else {
+            _frames.push({ ts: now, eyesClosed });
+            const cutoff = now - CONFIG.drowsyWindowSec * 1000;
+            while (_frames.length && _frames[0].ts < cutoff) _frames.shift();
+
+            if (hasFace) {
+              if (eyesClosed) { if (!_blinkStart) _blinkStart = now; }
+              else if (_blinkStart) {
+                const d = (now - _blinkStart) / 1000;
+                if (d >= CONFIG.slowBlinkMinSec && d <= CONFIG.slowBlinkMaxSec) _slowBlinks.push(now);
+                _blinkStart = null;
+              }
+              _slowBlinks = _slowBlinks.filter(t => now - t < 30000);
+              if (!_nodDipped && pitchDelta > CONFIG.nodDipDeg && (_emaBlink > 0.44 || eyesClosed)) _nodDipped = true;
+              else if (_nodDipped && pitchDelta < CONFIG.nodDipDeg * 0.5) { _nodDipped = false; _nodTimes.push(now); }
+              _nodTimes = _nodTimes.filter(t => now - t < CONFIG.drowsyWindowSec * 1000);
+            }
+
+            if (hasFace && eyesClosed) {
+              if (!_eyesClosedSince) _eyesClosedSince = now;
+              _lastEyesClosedAt = now;
+              asleepSec = (now - _eyesClosedSince) / 1000;
+            } else if (_eyesClosedSince && (now - _lastEyesClosedAt) / 1000 <= CONFIG.asleepFlickerGraceSec) {
+              asleepSec = (now - _eyesClosedSince) / 1000;
+            } else {
+              _eyesClosedSince = null;
+              asleepSec = 0;
+            }
+
+            const span = _frames.length > 1 ? (_frames[_frames.length - 1].ts - _frames[0].ts) / 1000 : 0;
+            const perclos = _frames.length ? _frames.filter(f => f.eyesClosed).length / _frames.length : 0;
+            const earlyDrowsySec = Math.max(2.5, Math.min(4.0, CONFIG.asleepEyesClosedSec * 0.45));
+
+            if (_drowsyArmed) {
+              const sustainedDrowsy = span >= CONFIG.drowsyWarmupSec && (
+                perclos >= CONFIG.drowsyPerclosThreshold ||
+                _slowBlinks.length >= CONFIG.slowBlinkCount30s ||
+                _nodTimes.length >= CONFIG.nodCount60s
+              );
+              const earlyCloseWarning = asleepSec >= earlyDrowsySec && asleepSec < CONFIG.asleepEyesClosedSec;
+
+              if (sustainedDrowsy || earlyCloseWarning) {
+                _drowsyArmed = false; _drowsyNormalSince = null; status = 'DROWSY';
+                console.log('[Backend/Detection] State -> DROWSY');
+                onStateChange && onStateChange('DROWSY');
+              }
+            } else {
+              if (hasFace && !eyesClosed && perclos < 0.15) {
+                if (!_drowsyNormalSince) _drowsyNormalSince = now;
+                if ((now - _drowsyNormalSince) / 1000 >= 15) {
+                  _drowsyArmed = true; _drowsyNormalSince = null;
+                  console.log('[Backend/Detection] DROWSY re-armed automatically');
+                }
+              } else { _drowsyNormalSince = null; }
+            }
+
+            if (asleepSec >= CONFIG.asleepEyesClosedSec) {
+              triggerAsleep();
+            }
+
+            const slumped = hasFace && eyesClosed && (Math.abs(_emaPitch - _base.pitch) > CONFIG.asleepSlumpDeg || Math.abs(_emaRoll - _base.roll) > CONFIG.asleepSlumpDeg);
+            if (slumped && faceMotion < 0.008 && !handsMoving) {
+              if (!_slumpSince) _slumpSince = now;
+              if ((now - _slumpSince) / 1000 >= CONFIG.asleepSlumpSec) triggerAsleep();
+            } else { _slumpSince = null; }
+
+            if (!hasFace && hasBody && !handsMoving && !bodyMoving) {
+              if (!_noFaceStillSince) _noFaceStillSince = now;
+              if ((now - _noFaceStillSince) / 1000 >= CONFIG.asleepNoFaceBodyStillSec) triggerAsleep();
+            } else { _noFaceStillSince = null; }
           }
-
-          if (asleepSec >= CONFIG.asleepEyesClosedSec) {
-            triggerAsleep();
-          }
-
-          // Require eyesClosed for slump so resting chin/head while wide awake never false-triggers
-          const slumped = hasFace && eyesClosed && (Math.abs(_emaPitch - _base.pitch) > CONFIG.asleepSlumpDeg || Math.abs(_emaRoll - _base.roll) > CONFIG.asleepSlumpDeg);
-          if (slumped && faceMotion < 0.008 && !handsMoving) {
-            if (!_slumpSince) _slumpSince = now;
-            if ((now - _slumpSince) / 1000 >= CONFIG.asleepSlumpSec) triggerAsleep();
-          } else { _slumpSince = null; }
-
-          if (!hasFace && hasBody && !handsMoving && !bodyMoving) {
-            if (!_noFaceStillSince) _noFaceStillSince = now;
-            if ((now - _noFaceStillSince) / 1000 >= CONFIG.asleepNoFaceBodyStillSec) triggerAsleep();
-          } else { _noFaceStillSince = null; }
         }
       }
-    }
 
-    onTelemetry && onTelemetry({
-      fps: _fps,
-      hasFace,
-      lms,
-      eyesClosed,
-      ear: _emaEar,
-      tiltDeg: _base ? (_emaPitch - _base.pitch) : 0,
-      asleepSec,
-      asleepTarget: CONFIG.asleepEyesClosedSec,
-      status,
-      exception,
-    });
+      onTelemetry && onTelemetry({
+        fps: _fps,
+        hasFace,
+        lms,
+        eyesClosed,
+        ear: _emaEar,
+        tiltDeg: _base ? (_emaPitch - _base.pitch) : 0,
+        asleepSec,
+        asleepTarget: CONFIG.asleepEyesClosedSec,
+        status,
+        exception,
+      });
+    } finally {
+      _busy = false;
+    }
   }
 
   function rearm() {
