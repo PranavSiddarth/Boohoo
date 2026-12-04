@@ -58,15 +58,27 @@ const Sound = (() => {
     return ctx;
   }
 
+  function loadArrayBuffer(url) {
+    return new Promise((resolve) => {
+      try {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.responseType = 'arraybuffer';
+        xhr.onload = () => resolve((xhr.status === 200 || xhr.status === 0) ? xhr.response : null);
+        xhr.onerror = () => resolve(null);
+        xhr.send();
+      } catch (_) { resolve(null); }
+    });
+  }
+
   async function preloadBuffers() {
     if (buffersLoaded || !ctx) return;
     buffersLoaded = true;
     await Promise.all(Object.entries(CLIP_URLS).map(async ([key, url]) => {
       try {
-        const res = await fetch(url);
-        if (!res.ok) return;
-        const arr = await res.arrayBuffer();
-        decodedBuffers[key] = await ctx.decodeAudioData(arr);
+        const arr = await loadArrayBuffer(url);
+        if (!arr) return;
+        decodedBuffers[key] = await ctx.decodeAudioData(arr.slice(0));
       } catch (_) {}
     }));
   }
@@ -187,16 +199,16 @@ const Sound = (() => {
   function playPhaseChime(nextPhase) {
     if (nextPhase === 'Break') {
       // Focus ended -> Break starts: warm, rewarding ascending C-major-9th bell arpeggio
-      playBellNote(523.25, 0.00, 1.10, 0.20); // C5
-      playBellNote(659.25, 0.13, 1.15, 0.20); // E5
-      playBellNote(783.99, 0.26, 1.25, 0.22); // G5
-      playBellNote(987.77, 0.39, 1.35, 0.18); // B5
-      playBellNote(1046.5, 0.52, 1.65, 0.24); // C6 shimmer resolve
+      playBellNote(523.25, 0.00, 1.25, 0.30); // C5
+      playBellNote(659.25, 0.14, 1.30, 0.30); // E5
+      playBellNote(783.99, 0.28, 1.40, 0.32); // G5
+      playBellNote(987.77, 0.42, 1.50, 0.28); // B5
+      playBellNote(1046.5, 0.56, 1.80, 0.36); // C6 shimmer resolve
     } else {
       // Break ended -> Focus starts: crisp, energizing rising 3-note focus bell
-      playBellNote(392.00, 0.00, 0.85, 0.20); // G4
-      playBellNote(523.25, 0.16, 0.95, 0.22); // C5
-      playBellNote(783.99, 0.32, 1.35, 0.25); // G5
+      playBellNote(392.00, 0.00, 0.95, 0.30); // G4
+      playBellNote(523.25, 0.18, 1.05, 0.32); // C5
+      playBellNote(783.99, 0.36, 1.50, 0.36); // G5
     }
   }
 

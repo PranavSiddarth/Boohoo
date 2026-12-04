@@ -13,7 +13,7 @@ const LEFT_EYE  = [33, 160, 158, 133, 153, 144];
 const RIGHT_EYE = [362, 385, 387, 263, 373, 380];
 
 export const CONFIG = {
-  fps: 10,
+  fps: 12,
   calibrationSeconds: 10,
   drowsyWindowSec: 60,
   drowsyWarmupSec: 10,
@@ -95,7 +95,6 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
       _mpVis = await withTimeout(_mpMod.FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`), 15000, 'WASM');
     }
     onStep && onStep('Step 2/2: Loading Face Landmarker…');
-    // Always use CPU delegate in Electron — GPU delegate fails silently on detectForVideo in Electron
     _faceLM = await withTimeout(_mpMod.FaceLandmarker.createFromOptions(_mpVis, {
       baseOptions: {
         modelAssetPath: `${MODEL_BASE}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`,
@@ -114,7 +113,6 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
     // Load Hand & Pose ONLY after calibration finishes so first calibration never freezes on Windows
     _helpersTimer = setTimeout(async () => {
       if (!_running || !_mpMod || !_mpVis || _helpersLoading) return;
-      // On slower CPUs where FaceLandmarker already takes >65ms, skip heavy helper models to keep UI buttery smooth
       if (_avgFaceMs > 65) {
         console.log('[Backend/Detection] Lightweight CPU mode active — skipping optional hand/pose helpers');
         return;
@@ -156,15 +154,10 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
 
   async function calibrate({ onStep, onProgress }) {
     if (!_stream) {
-      onStep && onStep('Requesting local webcam access…');
-      // 320x240 gives identical MediaPipe landmark accuracy with 4x less CPU load on Windows
+      onStep && onStep('Requesting webcam permission…');
+      // Exact compatible constraints (never constrain max frameRate — Mac & Windows webcams often lock to 30fps)
       _stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          width: { ideal: 320 },
-          height: { ideal: 240 },
-          frameRate: { ideal: 15, max: 20 },
-          facingMode: 'user',
-        },
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
         audio: false,
       });
       videoEl.srcObject = _stream;
@@ -178,13 +171,6 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
     _running = false;
     _busy = false;
 
-    // Warm up TFLite CPU graph once BEFORE the 10s countdown starts so the timer never freezes
-    onStep && onStep('Warming up face model…');
-    await new Promise(r => setTimeout(r, 60));
-    if (videoEl.readyState >= 2) {
-      try { _faceLM.detectForVideo(videoEl, nextTs()); } catch (_) {}
-    }
-
     const samples = { ear: [], blink: [], pitch: [], roll: [] };
     const start = Date.now();
     const totalMs = CONFIG.calibrationSeconds * 1000;
@@ -192,8 +178,6 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
     while (Date.now() - start < totalMs) {
       const elapsed = Date.now() - start;
       onProgress && onProgress(Math.min(1, elapsed / totalMs), Math.max(0, Math.ceil((totalMs - elapsed) / 1000)));
-      // Yield to browser paint before running inference so countdown UI stays smooth on Windows
-      await new Promise(r => requestAnimationFrame(r));
       if (videoEl.readyState >= 2) {
         const t0 = performance.now();
         try {
@@ -213,7 +197,7 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
           }
         } catch (_) {}
       }
-      await new Promise(r => setTimeout(r, 130));
+      await new Promise(r => setTimeout(r, 110));
     }
 
     const med = arr => {
@@ -276,7 +260,6 @@ export function createDetectionEngine({ videoEl, isBreakActive, onTelemetry, onS
         const faceDt = performance.now() - t0;
         _avgFaceMs = 0.15 * faceDt + 0.85 * _avgFaceMs;
 
-        // Only run optional hand/pose helpers on alternating frames if CPU has headroom
         if (_avgFaceMs < 65) {
           if (_frameCount % 6 === 0 && _handLM) hRes = _handLM.detectForVideo(videoEl, ts);
           else if (_frameCount % 6 === 3 && _poseLM) pRes = _poseLM.detectForVideo(videoEl, ts);
